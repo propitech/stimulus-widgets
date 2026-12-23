@@ -127,7 +127,7 @@ import "@uppy/image-editor/css/style.min.css";
 On a successful upload the ActiveStorage `signed_id` is written to the `signedId`
 input. To extend — add a webcam or a zoom slider, submit the form on success —
 subclass and use the hooks (`onUppy`, `uploadSucceeded`, the option getters); see
-[docs/customizing-js.md](docs/customizing-js.md). Do not override the lifecycle.
+[USAGE.md](USAGE.md#extending-the-avatar-upload). Do not override the lifecycle.
 
 ## Options
 
@@ -148,7 +148,7 @@ Set options declaratively with Stimulus values on the wrapper.
 | `avatar-upload`   | `data-avatar-upload-max-file-size-value`        | —                            | Max upload size in bytes (unset = no limit)                                       |
 
 For options not surfaced as values, subclass a controller and override the
-`options` getter — see [docs/customizing-js.md](docs/customizing-js.md).
+`options` getter — see [USAGE.md](USAGE.md#the-options-escape-hatch).
 
 ## The lifecycle contract
 
@@ -172,7 +172,7 @@ instead of a hung CI run.
 - **[USAGE.md](USAGE.md#customizing-the-css)** — theme the widgets by
   overriding CSS custom properties (plain CSS and Tailwind recipes), plus the
   stable class-hook reference.
-- **[docs/customizing-js.md](docs/customizing-js.md)** — controller options,
+- **[USAGE.md](USAGE.md#customizing-the-javascript)** — controller options,
   the `options` escape hatch, subclassing safely, and registration variants.
 
 ## Compatibility

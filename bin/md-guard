@@ -1,0 +1,27 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Fails when a tracked .md file sits outside the allowed paths. It checks the whole
+# index of the repository that holds the current directory.
+
+require "open3"
+
+ALLOWED = %w[README.md USAGE.md docs/adr/**/*.md].freeze
+
+# binmode: git prints path bytes as they are, whatever the locale says.
+list, status = Open3.capture2("git", "ls-files", "-z", "--full-name", ":/", binmode: true)
+paths = list.split("\0")
+abort "md-guard: fails; git could not list any tracked file" unless status.success? && paths.any?
+
+refused = paths.grep(/\.md\z/i).reject do |path|
+  ALLOWED.any? { |pattern| File.fnmatch?(pattern, path, File::FNM_PATHNAME) }
+end
+
+if refused.any?
+  warn "md-guard: fails; these Markdown files are outside the allowed paths:"
+  refused.each { |path| warn "  #{path}" }
+  warn "Allowed: #{ALLOWED.join(", ")}"
+  abort "Usage help goes in USAGE.md, a decision in docs/adr/, narrative in Notion."
+end
+
+puts "md-guard: OK"
