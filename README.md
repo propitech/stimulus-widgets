@@ -169,7 +169,7 @@ instead of a hung CI run.
 
 ## Customizing
 
-- **[docs/customizing-css.md](docs/customizing-css.md)** — theme the widgets by
+- **[USAGE.md](USAGE.md#customizing-the-css)** — theme the widgets by
   overriding CSS custom properties (plain CSS and Tailwind recipes), plus the
   stable class-hook reference.
 - **[docs/customizing-js.md](docs/customizing-js.md)** — controller options,

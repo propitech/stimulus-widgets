@@ -4,9 +4,9 @@
  * Every colour, radius, and shadow in select.css and flatpickr.css resolves
  * through one of these custom properties. Theme the widgets by overriding the
  * variables — in :root for light, under `.dark` for dark — and never edit the
- * component stylesheets. See docs/customizing-css.md for recipes (plain CSS and
- * Tailwind). Defaults below are a neutral slate/indigo so the widgets look
- * finished before you theme them.
+ * component stylesheets. See "Customizing the CSS" in USAGE.md for recipes
+ * (plain CSS and Tailwind). Defaults below are a neutral slate/indigo so the
+ * widgets look finished before you theme them.
  *
  * Dark mode keys off a `.dark` class on an ancestor (the Tailwind / Hotwire
  * convention). To drive it from the OS instead, copy the `.dark` block into a
