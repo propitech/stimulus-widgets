@@ -21,8 +21,8 @@ Gem::Specification.new do |spec|
   spec.metadata["source_code_uri"] = spec.homepage
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  # Ruby surface only — the JS/CSS package files ship over npm/git, not the gem.
-  spec.files = Dir["lib/**/*.rb", "README.md", "LICENSE"]
+  # Ruby surface and the docs — the JS/CSS package files ship over npm/git, not the gem.
+  spec.files = Dir["lib/**/*.rb", "README.md", "USAGE.md", "LICENSE"]
   spec.require_paths = ["lib"]
 
   spec.add_dependency "simple_form", ">= 5.0"
