@@ -29,7 +29,8 @@
   ],
   "files": [
     "src",
-    "styles"
+    "styles",
+    "USAGE.md"
   ],
   "exports": {
     ".": "./src/index.js",
