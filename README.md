@@ -147,8 +147,10 @@ Set options declaratively with Stimulus values on the wrapper.
 | `avatar-upload`   | `data-avatar-upload-allowed-file-types-value`   | `["image/png","image/jpeg"]` | JSON array of accepted MIME types                                                 |
 | `avatar-upload`   | `data-avatar-upload-max-file-size-value`        | —                            | Max upload size in bytes (unset = no limit)                                       |
 
-For options not surfaced as values, subclass a controller and override the
-`options` getter — see [USAGE.md](USAGE.md#the-options-escape-hatch).
+For select, datepicker and timepicker options not surfaced as values, subclass
+the controller and override the `options` getter — see
+[USAGE.md](USAGE.md#the-options-escape-hatch). Avatar upload does not read
+`options`; see [USAGE.md](USAGE.md#extending-the-avatar-upload).
 
 ## The lifecycle contract
 
