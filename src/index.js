@@ -28,7 +28,8 @@ export const controllers = {
   timepicker: TimepickerController,
 };
 
-// Register every widget on a Stimulus Application in one call:
+// Register the select, datepicker and timepicker on a Stimulus Application in
+// one call:
 //
 //   import { Application } from "@hotwired/stimulus";
 //   import { registerWidgets } from "@propitech/stimulus-widgets";
