@@ -239,11 +239,14 @@ package exists to prevent; the base class is how it stays prevented.
 `AvatarUploadController` is itself a base built on `WidgetController`. It wires the
 shared Uppy kernel — inline Dashboard, image editor, ActiveStorage upload,
 `signed_id` capture, and the same Turbo-safe lifecycle — and leaves the richer,
-app-specific behaviour to a subclass through four hooks. Override the hooks, never
-the lifecycle: do not touch `connect`, `disconnect`, or `buildWidget`'s teardown.
+app-specific behaviour to a subclass through the hooks below. Override the hooks,
+never the lifecycle: do not touch `connect`, `disconnect`, `buildWidget` or
+`unmountWidget`.
 
-- `coreOptions`, `dashboardOptions`, `imageEditorOptions` — getters merged over
-  the base Uppy / Dashboard / ImageEditor options.
+- `coreOptions` — getter for the Uppy constructor options. It **replaces** the
+  base options, so spread `super.coreOptions` (see below).
+- `dashboardOptions`, `imageEditorOptions` — getters merged over the base
+  Dashboard / ImageEditor options.
 - `onUppy(uppy)` — runs after the base plugins are wired, to `.use()` extra
   plugins and bind extra events on the instance.
 - `uploadSucceeded(file, response)` — runs after the `signed_id` is written to the
@@ -251,6 +254,7 @@ the lifecycle: do not touch `connect`, `disconnect`, or `buildWidget`'s teardown
 
 ```js
 import { AvatarUploadController } from "@propitech/stimulus-widgets";
+import Dashboard from "@uppy/dashboard";
 import Webcam from "@uppy/webcam";
 
 // data-controller="avatar-upload" on the wrapper (see the README markup).
@@ -260,7 +264,7 @@ export default class extends AvatarUploadController {
   }
 
   onUppy(uppy) {
-    uppy.use(Webcam, { target: "Dashboard", modes: ["picture"] });
+    uppy.use(Webcam, { target: Dashboard, modes: ["picture"] });
   }
 
   uploadSucceeded() {
@@ -273,6 +277,28 @@ Register the subclass under `avatar-upload` (or any identifier you like). Keep
 app-only plugins such as `@uppy/webcam` in your app's own dependencies — the
 package peers only the base kernel, so consumers that do not add a webcam never
 pull it.
+
+To change one Uppy option or restriction, spread both the base options and their
+`restrictions`:
+
+```js
+import { AvatarUploadController } from "@propitech/stimulus-widgets";
+
+export default class extends AvatarUploadController {
+  get coreOptions() {
+    return {
+      ...super.coreOptions,
+      restrictions: {
+        ...super.coreOptions.restrictions,
+        minFileSize: 10 * 1024,
+      },
+    };
+  }
+}
+```
+
+Leaving out `...super.coreOptions.restrictions` drops the one-file, file-type and
+size limits.
 
 ### Using the ActiveStorage uploader outside `AvatarUploadController`
 
@@ -291,11 +317,18 @@ uppy.use(ActiveStorageUpload, { directUploadUrl });
 
 ### Registration variants
 
-**One call, everything** (the quick-start path):
+**The select, datepicker and timepicker in one call** (the quick-start path):
 
 ```js
 import { registerWidgets } from "@propitech/stimulus-widgets";
 registerWidgets(application);
+```
+
+`registerWidgets` does not register avatar upload. Register it by hand:
+
+```js
+import { AvatarUploadController } from "@propitech/stimulus-widgets";
+application.register("avatar-upload", AvatarUploadController);
 ```
 
 **A subset:**
@@ -303,6 +336,9 @@ registerWidgets(application);
 ```js
 registerWidgets(application, { only: ["datepicker", "timepicker"] });
 ```
+
+`only` takes `stimulus-select`, `datepicker` and `timepicker` alone, so
+`only: ["avatar-upload"]` registers nothing and raises no error.
 
 **Manual, for full control or custom identifiers:**
 
