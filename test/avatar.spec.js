@@ -183,6 +183,39 @@ test.describe("avatar upload stall timer", () => {
     await settled(page, "blob.example", attempt + 1);
   }
 
+  // Reports progress as the file is sent, which the fulfilled route does not.
+  const reportProgressOnSend = (page) =>
+    page.evaluate(() => {
+      const { prototype } = window.XMLHttpRequest;
+      const send = prototype.send;
+      prototype.send = function (body) {
+        send.call(this, body);
+        if (body instanceof Blob) {
+          this.upload.dispatchEvent(
+            new window.ProgressEvent("progress", {
+              lengthComputable: true,
+              loaded: body.size,
+              total: body.size,
+            }),
+          );
+        }
+      };
+    });
+
+  // Chooses a file and starts its upload.
+  async function startUpload(page) {
+    await page
+      .locator(
+        "#avatar-field input.uppy-Dashboard-input:not([webkitdirectory])",
+      )
+      .setInputFiles({
+        name: "avatar.png",
+        mimeType: "image/png",
+        buffer: Buffer.from([137, 80, 78, 71]),
+      });
+    await statusButton(page, "upload").click();
+  }
+
   test.beforeEach(async ({ page }) => {
     await page.clock.install();
     await page.goto("/");
@@ -242,16 +275,7 @@ test.describe("avatar upload stall timer", () => {
       };
     });
 
-    await page
-      .locator(
-        "#avatar-field input.uppy-Dashboard-input:not([webkitdirectory])",
-      )
-      .setInputFiles({
-        name: "avatar.png",
-        mimeType: "image/png",
-        buffer: Buffer.from([137, 80, 78, 71]),
-      });
-    await statusButton(page, "upload").click();
+    await startUpload(page);
     await expect.poll(() => creates.length).toBe(1);
   });
 
@@ -265,24 +289,7 @@ test.describe("avatar upload stall timer", () => {
   });
 
   test("ignores a success that arrives after the stall", async ({ page }) => {
-    // Report progress as the file is sent, which the fulfilled route does not.
-    await page.evaluate(() => {
-      const { prototype } = window.XMLHttpRequest;
-      const send = prototype.send;
-      prototype.send = function (body) {
-        send.call(this, body);
-        if (body instanceof Blob) {
-          this.upload.dispatchEvent(
-            new window.ProgressEvent("progress", {
-              lengthComputable: true,
-              loaded: body.size,
-              total: body.size,
-            }),
-          );
-        }
-      };
-    });
-
+    await reportProgressOnSend(page);
     await page.clock.fastForward(30_000);
     await answerCreate(creates[0], "late-signed-id");
     await storeFile(page);
@@ -337,6 +344,33 @@ test.describe("avatar upload stall timer", () => {
 
     expect(await events(page)).toEqual([["upload-success", "fake-signed-id"]]);
     await expect(signedIdInput(page)).toHaveValue("fake-signed-id");
+  });
+
+  test("fails an upload that stalls while the file is sent", async ({
+    page,
+  }) => {
+    await reportProgressOnSend(page);
+    await answerCreate(creates[0], "fake-signed-id");
+    await expect.poll(() => puts.length).toBe(1);
+    await page.clock.fastForward(30_000);
+    await storeFile(page);
+
+    expect(await events(page)).toEqual([["upload-progress"], stalled]);
+    await expect(signedIdInput(page)).toHaveValue("");
+  });
+
+  test("sets no stall timer when the timeout is 0", async ({ page }) => {
+    // The first upload started under the default timeout, so start another.
+    await page.evaluate(() => {
+      const uppy = window.__uppy;
+      uppy.removeFile(uppy.getFiles()[0].id);
+      uppy.getPlugin("ActiveStorageUpload").opts.timeout = 0;
+    });
+    await startUpload(page);
+    await expect.poll(() => creates.length).toBe(2);
+    await page.clock.fastForward(60_000);
+
+    expect(await events(page)).toEqual([]);
   });
 });
 
