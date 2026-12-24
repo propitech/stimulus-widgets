@@ -62,6 +62,7 @@ export default class AvatarUploadController extends WidgetController {
     uppy.on("upload-success", (file, response) =>
       this.#handleUploadSuccess(file, response),
     );
+    uppy.on("file-removed", (file) => this.#handleFileRemoved(file));
     uppy.on("error", (error) => console.error("Uppy error:", error));
 
     // Post-build hook: a subclass adds its own plugins (Webcam) and events
@@ -131,5 +132,14 @@ export default class AvatarUploadController extends WidgetController {
       this.signedIdTarget.value = response.signed_id;
     }
     this.uploadSucceeded(file, response);
+  }
+
+  // Clears only the id this file's own upload answered with, so a value the
+  // server rendered, or another photo's id, stays. `destroy()` removes every
+  // file too, so a teardown clears it as well.
+  #handleFileRemoved(file) {
+    const signedId = file.response?.signed_id;
+    if (!signedId || !this.hasSignedIdTarget) return;
+    if (this.signedIdTarget.value === signedId) this.signedIdTarget.value = "";
   }
 }

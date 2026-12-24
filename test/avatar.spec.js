@@ -475,6 +475,61 @@ test.describe("avatar upload stall timer and cancel", () => {
 
     expect(await events(page)).toEqual([]);
   });
+
+  test("empties the field when the uploaded photo is removed", async ({
+    page,
+  }) => {
+    await answerCreate(creates[0], "fake-signed-id");
+    await storeFile(page);
+    await expect(signedIdInput(page)).toHaveValue("fake-signed-id");
+
+    await removeFile(page);
+
+    await expect(signedIdInput(page)).toHaveValue("");
+  });
+
+  test("keeps the field empty when a second photo is cancelled", async ({
+    page,
+  }) => {
+    await answerCreate(creates[0], "first-signed-id");
+    await storeFile(page);
+    await removeFile(page);
+    await startUpload(page);
+    await expect.poll(() => creates.length).toBe(2);
+
+    await cancelAll(page);
+    await answerCreate(creates[1], "second-signed-id");
+    await storeFile(page, 1);
+
+    await expect(signedIdInput(page)).toHaveValue("");
+  });
+
+  test("takes the id of a second photo uploaded after a removal", async ({
+    page,
+  }) => {
+    await answerCreate(creates[0], "first-signed-id");
+    await storeFile(page);
+    await removeFile(page);
+    await startUpload(page);
+    await expect.poll(() => creates.length).toBe(2);
+
+    await answerCreate(creates[1], "second-signed-id");
+    await storeFile(page, 1);
+
+    await expect(signedIdInput(page)).toHaveValue("second-signed-id");
+  });
+
+  test("keeps a rendered value when an unanswered photo is removed", async ({
+    page,
+  }) => {
+    await signedIdInput(page).evaluate((input) => {
+      input.value = "rendered-signed-id";
+    });
+
+    await removeFile(page);
+
+    await expect(signedIdInput(page)).toHaveValue("rendered-signed-id");
+  });
 });
 
 test("avatar upload releases its per-upload uppy listeners on a failed upload too", async ({
