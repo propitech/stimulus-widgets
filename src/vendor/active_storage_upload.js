@@ -18,8 +18,10 @@
 // `EventManager` scoped to each `upload()` call, instead of accumulating on
 // `this.uppy` for the plugin's lifetime. The last one: the stall timer also
 // starts when the upload starts, so an unanswered `direct_uploads` request
-// fails; the answer ends that first wait. A removed or cancelled upload
-// settles at once, and what arrives after a timeout or cancel is ignored.
+// fails; the answer replaces that wait with a longer one
+// (`firstProgressTimeout`), which the first progress event ends. A removed
+// or cancelled upload settles at once, and what arrives after a timeout or
+// cancel is ignored.
 import { BasePlugin, EventManager } from "@uppy/core";
 import { RateLimitedQueue } from "@uppy/core/utils";
 import { DirectUpload } from "@rails/activestorage";
@@ -35,6 +37,7 @@ export default class ActiveStorageUpload extends BasePlugin {
     const defaultOptions = {
       limit: 0,
       timeout: 30 * 1000,
+      firstProgressTimeout: 120 * 1000,
       directUploadUrl: null,
     };
 
@@ -125,8 +128,8 @@ export default class ActiveStorageUpload extends BasePlugin {
       };
       directHandlers.directUploadWillStoreFileWithXHR = (request) => {
         // `direct_uploads` answered. The file may still wait for a free
-        // connection, so it is timed from its first progress event.
-        timer.clear();
+        // connection, so its first progress event gets the longer limit.
+        timer.wait(this.opts.firstProgressTimeout);
         request.upload.addEventListener("progress", (event) =>
           directHandlers.directUploadDidProgress(event),
         );
@@ -205,29 +208,33 @@ export default class ActiveStorageUpload extends BasePlugin {
   // Aborts an upload request once it has made no progress for `timeout` ms.
   // Create with `timer = createProgressTimeout(10000, onTimeout)`, call
   // `timer.progress()` on any progress, and `timer.done()` once the upload
-  // completes. `timer.clear()` stops the running wait until the next progress.
+  // completes. `timer.wait(limit)` replaces the running wait with one of
+  // `limit` ms, which the next progress ends. A limit of 0 sets no wait.
   createProgressTimeout(timeout, timeoutHandler) {
     const uppy = this.uppy;
     let isDone = false;
 
-    function onTimedOut() {
+    function onTimedOut(limit) {
       uppy.log("[XHRUpload] timed out");
       const error = new Error(
-        `Upload stalled for ${Math.ceil(timeout / 1000)} seconds`,
+        `Upload stalled for ${Math.ceil(limit / 1000)} seconds`,
       );
       timeoutHandler(error);
     }
 
     let aliveTimer = null;
-    function progress() {
+    function wait(limit) {
       // Some browsers fire another progress event when the upload is
-      // cancelled, so ignore progress after the timer was told to stop.
+      // cancelled, and `direct_uploads` may answer after a cancel, so set
+      // no wait after the timer was told to stop.
       if (isDone) return;
 
-      if (timeout > 0) {
-        if (aliveTimer) clearTimeout(aliveTimer);
-        aliveTimer = setTimeout(onTimedOut, timeout);
-      }
+      clear();
+      if (limit > 0) aliveTimer = setTimeout(() => onTimedOut(limit), limit);
+    }
+
+    function progress() {
+      wait(timeout);
     }
 
     function clear() {
@@ -245,7 +252,7 @@ export default class ActiveStorageUpload extends BasePlugin {
 
     return {
       progress,
-      clear,
+      wait,
       done,
     };
   }

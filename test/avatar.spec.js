@@ -208,6 +208,28 @@ test.describe("avatar upload stall timer and cancel", () => {
       };
     });
 
+  // Keeps the request that sends the file, to report its progress later.
+  const keepFileRequest = (page) =>
+    page.evaluate(() => {
+      const { prototype } = window.XMLHttpRequest;
+      const send = prototype.send;
+      prototype.send = function (body) {
+        if (body instanceof Blob) window.__fileRequest = this;
+        send.call(this, body);
+      };
+    });
+
+  const reportProgress = (page) =>
+    page.evaluate(() =>
+      window.__fileRequest.upload.dispatchEvent(
+        new window.ProgressEvent("progress", {
+          lengthComputable: true,
+          loaded: 4,
+          total: 4,
+        }),
+      ),
+    );
+
   // Chooses a file and starts its upload.
   async function startUpload(page) {
     await page
@@ -349,6 +371,8 @@ test.describe("avatar upload stall timer and cancel", () => {
     await reportProgressOnSend(page);
     await cancelAll(page);
     await answerCreate(creates[0], "late-signed-id");
+    await expect.poll(() => puts.length).toBe(1);
+    await page.clock.fastForward(120_000);
     await storeFile(page);
 
     expect(await events(page)).toEqual([]);
@@ -366,27 +390,12 @@ test.describe("avatar upload stall timer and cancel", () => {
   test("reports nothing for an upload cancelled while the file is sent", async ({
     page,
   }) => {
-    // Keeps the request that sends the file, to report its progress later.
-    await page.evaluate(() => {
-      const { prototype } = window.XMLHttpRequest;
-      const send = prototype.send;
-      prototype.send = function (body) {
-        if (body instanceof Blob) window.__fileRequest = this;
-        send.call(this, body);
-      };
-    });
+    await keepFileRequest(page);
     await answerCreate(creates[0], "fake-signed-id");
     await expect.poll(() => puts.length).toBe(1);
     await cancelAll(page);
-    await page.evaluate(() =>
-      window.__fileRequest.upload.dispatchEvent(
-        new window.ProgressEvent("progress", {
-          lengthComputable: true,
-          loaded: 4,
-          total: 4,
-        }),
-      ),
-    );
+    await reportProgress(page);
+    await page.clock.fastForward(120_000);
     await storeFile(page);
 
     expect(await events(page)).toEqual([]);
@@ -444,9 +453,73 @@ test.describe("avatar upload stall timer and cancel", () => {
     // The file sits with no progress, as one waiting for a free connection does.
     await page.clock.fastForward(60_000);
     await storeFile(page);
+    // A finished upload leaves no wait running.
+    await page.clock.fastForward(120_000);
 
     expect(await events(page)).toEqual([["upload-success", "fake-signed-id"]]);
     await expect(signedIdInput(page)).toHaveValue("fake-signed-id");
+  });
+
+  test("fails once when the file request never reports progress", async ({
+    page,
+  }) => {
+    const timedOut = ["upload-error", "Upload stalled for 120 seconds"];
+    // Paused, so only the advances below move the clock towards the limit.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5_000));
+    await answerCreate(creates[0], "late-signed-id");
+    await expect.poll(() => puts.length).toBe(1);
+
+    await page.clock.fastForward(119_000);
+    expect(await events(page)).toEqual([]);
+    await page.clock.fastForward(1_000);
+    expect(await events(page)).toEqual([timedOut]);
+    await storeFile(page);
+
+    expect(await events(page)).toEqual([timedOut]);
+    await expect(signedIdInput(page)).toHaveValue("");
+  });
+
+  test("succeeds when the first progress comes after the stall limit", async ({
+    page,
+  }) => {
+    await keepFileRequest(page);
+    await answerCreate(creates[0], "fake-signed-id");
+    await expect.poll(() => puts.length).toBe(1);
+    await page.clock.fastForward(100_000);
+    await reportProgress(page);
+    await page.clock.fastForward(25_000);
+    await storeFile(page);
+
+    expect(await events(page)).toEqual([
+      ["upload-progress"],
+      ["upload-success", "fake-signed-id"],
+    ]);
+    await expect(signedIdInput(page)).toHaveValue("fake-signed-id");
+  });
+
+  test("does not fail a file removed while it waits for progress", async ({
+    page,
+  }) => {
+    await answerCreate(creates[0], "fake-signed-id");
+    await expect.poll(() => puts.length).toBe(1);
+    await removeFile(page);
+    await page.clock.fastForward(120_000);
+
+    expect(await events(page)).toEqual([]);
+  });
+
+  test("sets no first progress limit when firstProgressTimeout is 0", async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      const plugin = window.__uppy.getPlugin("ActiveStorageUpload");
+      plugin.opts.firstProgressTimeout = 0;
+    });
+    await answerCreate(creates[0], "fake-signed-id");
+    await expect.poll(() => puts.length).toBe(1);
+    await page.clock.fastForward(600_000);
+
+    expect(await events(page)).toEqual([]);
   });
 
   test("fails an upload that stalls while the file is sent", async ({
@@ -474,6 +547,15 @@ test.describe("avatar upload stall timer and cancel", () => {
     await page.clock.fastForward(60_000);
 
     expect(await events(page)).toEqual([]);
+
+    // The first progress ends the longer wait with no stall timer to replace it.
+    await keepFileRequest(page);
+    await answerCreate(creates[1], "fake-signed-id");
+    await expect.poll(() => puts.length).toBe(1);
+    await reportProgress(page);
+    await page.clock.fastForward(180_000);
+
+    expect(await events(page)).toEqual([["upload-progress"]]);
   });
 
   test("empties the field when the uploaded photo is removed", async ({
