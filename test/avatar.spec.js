@@ -139,10 +139,10 @@ test("avatar upload releases its per-upload uppy listeners once the upload settl
   expect(remaining).toEqual({ "file-removed": 0, "cancel-all": 0 });
 });
 
-// The uploader's stall timer, driven by Playwright's page clock. Each example
-// holds both requests and answers them when it chooses, so none waits out the
-// 30 s timeout. A fulfilled route reports no upload progress.
-test.describe("avatar upload stall timer", () => {
+// The uploader's stall timer and cancel handling, driven by Playwright's page
+// clock. Each example holds both requests and answers them when it chooses, so
+// none waits out the 30 s timeout. A fulfilled route reports no upload progress.
+test.describe("avatar upload stall timer and cancel", () => {
   const stalled = ["upload-error", "Upload stalled for 30 seconds"];
   let creates;
   let puts;
@@ -150,6 +150,12 @@ test.describe("avatar upload stall timer", () => {
   const events = (page) => page.evaluate(() => window.__events);
   const signedIdInput = (page) =>
     page.locator("#avatar-field input[name='avatar']");
+  const netListeners = (page) => page.evaluate(() => window.__netListeners);
+  const cancelAll = (page) => page.evaluate(() => window.__uppy.cancelAll());
+  const removeFile = (page) =>
+    page.evaluate(() =>
+      window.__uppy.removeFile(window.__uppy.getFiles()[0].id),
+    );
   const statusButton = (page, name) =>
     page.locator(`#avatar-field .uppy-StatusBar-actionBtn--${name}`);
 
@@ -307,12 +313,109 @@ test.describe("avatar upload stall timer", () => {
   });
 
   test("does not fail a file removed before the timeout", async ({ page }) => {
-    await page.evaluate(() =>
-      window.__uppy.removeFile(window.__uppy.getFiles()[0].id),
-    );
+    expect(await netListeners(page)).toEqual({
+      "file-removed": 1,
+      "cancel-all": 1,
+    });
+    await removeFile(page);
+    expect(await netListeners(page)).toEqual({
+      "file-removed": 0,
+      "cancel-all": 0,
+    });
     await page.clock.fastForward(30_000);
 
     expect(await events(page)).toEqual([]);
+  });
+
+  test("releases its listeners on cancel-all with no answer", async ({
+    page,
+  }) => {
+    expect(await netListeners(page)).toEqual({
+      "file-removed": 1,
+      "cancel-all": 1,
+    });
+    // The event alone, so the `file-removed` listener cannot do the release.
+    await page.evaluate(() => window.__uppy.emit("cancel-all"));
+
+    expect(await netListeners(page)).toEqual({
+      "file-removed": 0,
+      "cancel-all": 0,
+    });
+  });
+
+  test("reports nothing for a file removed before direct_uploads answers", async ({
+    page,
+  }) => {
+    await reportProgressOnSend(page);
+    await cancelAll(page);
+    await answerCreate(creates[0], "late-signed-id");
+    await storeFile(page);
+
+    expect(await events(page)).toEqual([]);
+    await expect(signedIdInput(page)).toHaveValue("");
+  });
+
+  test("reports no failure for a removed file", async ({ page }) => {
+    await removeFile(page);
+    await creates[0].fulfill({ status: 500 });
+    await settled(page, "direct_uploads", 1);
+
+    expect(await events(page)).toEqual([]);
+  });
+
+  test("reports nothing for an upload cancelled while the file is sent", async ({
+    page,
+  }) => {
+    // Keeps the request that sends the file, to report its progress later.
+    await page.evaluate(() => {
+      const { prototype } = window.XMLHttpRequest;
+      const send = prototype.send;
+      prototype.send = function (body) {
+        if (body instanceof Blob) window.__fileRequest = this;
+        send.call(this, body);
+      };
+    });
+    await answerCreate(creates[0], "fake-signed-id");
+    await expect.poll(() => puts.length).toBe(1);
+    await cancelAll(page);
+    await page.evaluate(() =>
+      window.__fileRequest.upload.dispatchEvent(
+        new window.ProgressEvent("progress", {
+          lengthComputable: true,
+          loaded: 4,
+          total: 4,
+        }),
+      ),
+    );
+    await storeFile(page);
+
+    expect(await events(page)).toEqual([]);
+    await expect(signedIdInput(page)).toHaveValue("");
+  });
+
+  test("takes only the second attempt's success after cancel-all", async ({
+    page,
+  }) => {
+    // The same File again, so both attempts have the same file id.
+    const ids = await page.evaluate(() => {
+      const uppy = window.__uppy;
+      const [{ id, name, type, data }] = uppy.getFiles();
+      uppy.cancelAll();
+      return [id, uppy.addFile({ name, type, data })];
+    });
+    expect(ids[1]).toBe(ids[0]);
+    await statusButton(page, "upload").click();
+    await expect.poll(() => creates.length).toBe(2);
+
+    await answerCreate(creates[0], "first-signed-id");
+    await storeFile(page, 0);
+    await answerCreate(creates[1], "second-signed-id");
+    await storeFile(page, 1);
+
+    expect(await events(page)).toEqual([
+      ["upload-success", "second-signed-id"],
+    ]);
+    await expect(signedIdInput(page)).toHaveValue("second-signed-id");
   });
 
   test("takes only the retry's success after a stall", async ({ page }) => {

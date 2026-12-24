@@ -18,8 +18,8 @@
 // `EventManager` scoped to each `upload()` call, instead of accumulating on
 // `this.uppy` for the plugin's lifetime. The last one: the stall timer also
 // starts when the upload starts, so an unanswered `direct_uploads` request
-// fails; the answer ends that first wait, and whatever arrives after a timeout
-// is ignored.
+// fails; the answer ends that first wait. A removed or cancelled upload
+// settles at once, and what arrives after a timeout or cancel is ignored.
 import { BasePlugin, EventManager } from "@uppy/core";
 import { RateLimitedQueue } from "@uppy/core/utils";
 import { DirectUpload } from "@rails/activestorage";
@@ -94,9 +94,10 @@ export default class ActiveStorageUpload extends BasePlugin {
     const eventManager = new EventManager(this.uppy);
 
     const promise = new Promise((resolve, reject) => {
-      let timedOut = false;
+      // Set by a timeout or a cancel: whatever arrives later is ignored.
+      let finished = false;
       const timer = this.createProgressTimeout(this.opts.timeout, (error) => {
-        timedOut = true;
+        finished = true;
         timer.done();
         this.uppy.emit("upload-error", file, error);
         reject(error);
@@ -107,7 +108,7 @@ export default class ActiveStorageUpload extends BasePlugin {
         directUploadDidProgress: null,
       };
       directHandlers.directUploadDidProgress = (ev) => {
-        if (timedOut) return;
+        if (finished) return;
 
         this.uppy.log(
           `[XHRUpload] ${file.id} progress: ${ev.loaded} / ${ev.total}`,
@@ -147,7 +148,7 @@ export default class ActiveStorageUpload extends BasePlugin {
       timer.progress();
 
       upload.create((error, blob) => {
-        if (timedOut) return;
+        if (finished) return;
 
         this.uppy.log(`[XHRUpload] ${file.id} finished`);
         timer.done();
@@ -162,17 +163,19 @@ export default class ActiveStorageUpload extends BasePlugin {
         }
       });
 
-      eventManager.on("file-removed", (removedFile) => {
-        if (removedFile.id === file.id) {
-          timer.done();
-          upload.abort && upload.abort();
-        }
-      });
-
-      eventManager.on("cancel-all", () => {
+      // A cancel is not a failure, so the promise resolves.
+      const cancel = () => {
+        finished = true;
         timer.done();
         upload.abort && upload.abort();
+        resolve();
+      };
+
+      eventManager.on("file-removed", (removedFile) => {
+        if (removedFile.id === file.id) cancel();
       });
+
+      eventManager.on("cancel-all", cancel);
     });
 
     return promise.finally(() => eventManager.remove());
