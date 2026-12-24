@@ -530,6 +530,35 @@ test.describe("avatar upload stall timer and cancel", () => {
 
     await expect(signedIdInput(page)).toHaveValue("rendered-signed-id");
   });
+
+  test("empties the field on turbo:before-cache after an upload", async ({
+    page,
+  }) => {
+    await answerCreate(creates[0], "fake-signed-id");
+    await storeFile(page);
+    await expect(signedIdInput(page)).toHaveValue("fake-signed-id");
+
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event("turbo:before-cache")),
+    );
+
+    await expect(signedIdInput(page)).toHaveValue("");
+  });
+
+  test("keeps another value when the uploaded photo is removed", async ({
+    page,
+  }) => {
+    await answerCreate(creates[0], "fake-signed-id");
+    await storeFile(page);
+    await expect(signedIdInput(page)).toHaveValue("fake-signed-id");
+    await signedIdInput(page).evaluate((input) => {
+      input.value = "other-signed-id";
+    });
+
+    await removeFile(page);
+
+    await expect(signedIdInput(page)).toHaveValue("other-signed-id");
+  });
 });
 
 test("avatar upload releases its per-upload uppy listeners on a failed upload too", async ({
