@@ -125,8 +125,10 @@ import "@uppy/image-editor/css/style.min.css";
 ```
 
 On a successful upload the ActiveStorage `signed_id` is written to the `signedId`
-input. To extend — add a webcam or a zoom slider, submit the form on success —
-subclass and use the hooks (`onUppy`, `uploadSucceeded`, the option getters); see
+input. Removing that photo, or taking the widget down while the photo is still in
+it, empties the input, so an app should read an empty value as no new photo. To
+extend — add a webcam or a zoom slider, submit the form on success — subclass and
+use the hooks (`onUppy`, `uploadSucceeded`, the option getters); see
 [USAGE.md](USAGE.md#extending-the-avatar-upload). Do not override the lifecycle.
 
 ## Options
