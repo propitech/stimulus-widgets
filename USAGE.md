@@ -315,6 +315,9 @@ const uppy = new Uppy();
 uppy.use(ActiveStorageUpload, { directUploadUrl });
 ```
 
+After a cancel, `uppy.upload()` resolves with `successful` and `failed` both
+empty, so check `successful`.
+
 ### Registration variants
 
 **The select, datepicker and timepicker in one call** (the quick-start path):
