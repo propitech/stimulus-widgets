@@ -318,6 +318,18 @@ uppy.use(ActiveStorageUpload, { directUploadUrl });
 After a cancel, `uppy.upload()` resolves with `successful` and `failed` both
 empty, so check `successful`.
 
+Two options of the plugin set how long an upload waits, in milliseconds, before
+it fails with `upload-error`:
+
+- `timeout` (default `30 * 1000`): the wait for the `direct_uploads` answer, and
+  the longest gap between two progress events while the file is sent.
+- `firstProgressTimeout` (default `120 * 1000`): the wait from that answer to
+  the first progress event. A file waiting for a free connection reports none.
+
+`0` turns a wait off, and each option needs its own `0`. An app that uploads
+many files at once should set the plugin's `limit` option, because a file held
+by `limit` has not started its wait.
+
 ### Registration variants
 
 **The select, datepicker and timepicker in one call** (the quick-start path):
