@@ -139,6 +139,207 @@ test("avatar upload releases its per-upload uppy listeners once the upload settl
   expect(remaining).toEqual({ "file-removed": 0, "cancel-all": 0 });
 });
 
+// The uploader's stall timer, driven by Playwright's page clock. Each example
+// holds both requests and answers them when it chooses, so none waits out the
+// 30 s timeout. A fulfilled route reports no upload progress.
+test.describe("avatar upload stall timer", () => {
+  const stalled = ["upload-error", "Upload stalled for 30 seconds"];
+  let creates;
+  let puts;
+
+  const events = (page) => page.evaluate(() => window.__events);
+  const signedIdInput = (page) =>
+    page.locator("#avatar-field input[name='avatar']");
+  const statusButton = (page, name) =>
+    page.locator(`#avatar-field .uppy-StatusBar-actionBtn--${name}`);
+
+  const answerCreate = (route, signedId) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        signed_id: signedId,
+        filename: "avatar.png",
+        content_type: "image/png",
+        byte_size: 4,
+        checksum: "deadbeef==",
+        direct_upload: { url: "https://blob.example/put", headers: {} },
+      }),
+    });
+
+  const settled = (page, urlPart, count) =>
+    expect
+      .poll(() =>
+        page.evaluate(
+          (part) => window.__settled.filter((url) => url.includes(part)).length,
+          urlPart,
+        ),
+      )
+      .toBe(count);
+
+  // Answers a held file PUT with a 200 and waits for the uploader to handle it.
+  async function storeFile(page, attempt = 0) {
+    await expect.poll(() => puts.length).toBe(attempt + 1);
+    await puts[attempt].fulfill({ status: 200, body: "" });
+    await settled(page, "blob.example", attempt + 1);
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+    await page.goto("/");
+
+    creates = [];
+    puts = [];
+    await page.route("**/rails/active_storage/direct_uploads", (route) => {
+      creates.push(route);
+    });
+    await page.route("https://blob.example/put", (route) => {
+      puts.push(route);
+    });
+
+    await page.evaluate(() => {
+      const field = document.querySelector("#avatar-field");
+      const controller = window.stimulus.getControllerForElementAndIdentifier(
+        field,
+        "avatar-upload",
+      );
+      const uppy = controller.widget;
+      window.__uppy = uppy;
+
+      window.__events = [];
+      uppy.on("upload-error", (_file, error) =>
+        window.__events.push(["upload-error", error.message ?? error]),
+      );
+      uppy.on("upload-success", (_file, blob) =>
+        window.__events.push(["upload-success", blob.signed_id]),
+      );
+      uppy.on("upload-progress", () =>
+        window.__events.push(["upload-progress"]),
+      );
+
+      const tracked = ["file-removed", "cancel-all"];
+      window.__netListeners = { "file-removed": 0, "cancel-all": 0 };
+      const originalOn = uppy.on.bind(uppy);
+      const originalOff = uppy.off.bind(uppy);
+      uppy.on = (event, fn) => {
+        if (tracked.includes(event)) window.__netListeners[event] += 1;
+        return originalOn(event, fn);
+      };
+      uppy.off = (event, fn) => {
+        if (tracked.includes(event)) window.__netListeners[event] -= 1;
+        return originalOff(event, fn);
+      };
+
+      // `loadend` follows `load`, so a url listed here has been handled by
+      // ActiveStorage's own listener.
+      window.__settled = [];
+      const { prototype } = window.XMLHttpRequest;
+      const send = prototype.send;
+      prototype.send = function (body) {
+        this.addEventListener("loadend", () =>
+          window.__settled.push(this.responseURL),
+        );
+        send.call(this, body);
+      };
+    });
+
+    await page
+      .locator(
+        "#avatar-field input.uppy-Dashboard-input:not([webkitdirectory])",
+      )
+      .setInputFiles({
+        name: "avatar.png",
+        mimeType: "image/png",
+        buffer: Buffer.from([137, 80, 78, 71]),
+      });
+    await statusButton(page, "upload").click();
+    await expect.poll(() => creates.length).toBe(1);
+  });
+
+  test("fails once when direct_uploads is never answered", async ({ page }) => {
+    await page.clock.fastForward(30_000);
+    await page.clock.fastForward(60_000);
+
+    expect(await events(page)).toEqual([stalled]);
+    const remaining = await page.evaluate(() => window.__netListeners);
+    expect(remaining).toEqual({ "file-removed": 0, "cancel-all": 0 });
+  });
+
+  test("ignores a success that arrives after the stall", async ({ page }) => {
+    // Report progress as the file is sent, which the fulfilled route does not.
+    await page.evaluate(() => {
+      const { prototype } = window.XMLHttpRequest;
+      const send = prototype.send;
+      prototype.send = function (body) {
+        send.call(this, body);
+        if (body instanceof Blob) {
+          this.upload.dispatchEvent(
+            new window.ProgressEvent("progress", {
+              lengthComputable: true,
+              loaded: body.size,
+              total: body.size,
+            }),
+          );
+        }
+      };
+    });
+
+    await page.clock.fastForward(30_000);
+    await answerCreate(creates[0], "late-signed-id");
+    await storeFile(page);
+
+    expect(await events(page)).toEqual([stalled]);
+    await expect(signedIdInput(page)).toHaveValue("");
+  });
+
+  test("ignores a failure that arrives after the stall", async ({ page }) => {
+    await page.clock.fastForward(30_000);
+    await creates[0].fulfill({ status: 500 });
+    await settled(page, "direct_uploads", 1);
+
+    expect(await events(page)).toEqual([stalled]);
+  });
+
+  test("does not fail a file removed before the timeout", async ({ page }) => {
+    await page.evaluate(() =>
+      window.__uppy.removeFile(window.__uppy.getFiles()[0].id),
+    );
+    await page.clock.fastForward(30_000);
+
+    expect(await events(page)).toEqual([]);
+  });
+
+  test("takes only the retry's success after a stall", async ({ page }) => {
+    await page.clock.fastForward(30_000);
+    await statusButton(page, "retry").click();
+    await expect.poll(() => creates.length).toBe(2);
+
+    await answerCreate(creates[0], "first-signed-id");
+    await storeFile(page, 0);
+    await answerCreate(creates[1], "second-signed-id");
+    await storeFile(page, 1);
+
+    expect(await events(page)).toEqual([
+      stalled,
+      ["upload-success", "second-signed-id"],
+    ]);
+    await expect(signedIdInput(page)).toHaveValue("second-signed-id");
+  });
+
+  test("succeeds when direct_uploads answers just before the timeout", async ({
+    page,
+  }) => {
+    await page.clock.fastForward(25_000);
+    await answerCreate(creates[0], "fake-signed-id");
+    await expect.poll(() => puts.length).toBe(1);
+    // The file sits with no progress, as one waiting for a free connection does.
+    await page.clock.fastForward(60_000);
+    await storeFile(page);
+
+    expect(await events(page)).toEqual([["upload-success", "fake-signed-id"]]);
+    await expect(signedIdInput(page)).toHaveValue("fake-signed-id");
+  });
+});
+
 test("avatar upload releases its per-upload uppy listeners on a failed upload too", async ({
   page,
 }) => {
