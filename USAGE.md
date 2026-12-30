@@ -1,266 +1,334 @@
-# Using the widgets
+# Theming and extending the widgets
 
-- [Customizing the CSS](#customizing-the-css)
-- [Customizing the JavaScript](#customizing-the-javascript)
+This guide shows how to change what the widgets look like and what they do. If
+you don't have one on a page yet, start with the [README](README.md#install).
 
-## Customizing the CSS
+## Change the colours
 
-The widgets ship a neutral skin driven entirely by **CSS custom properties**.
-You theme them by overriding those variables — you never fork or edit the
-component stylesheets. This keeps upgrades painless: new versions can restyle
-internals as long as the variable contract holds.
-
-### How the styles are layered
-
-Three things stack, in this order:
-
-1. **Library base CSS** — `choices.js` and `flatpickr`'s own stylesheets. They
-   own layout (positioning, sizing, the calendar grid). Import them first.
-2. **This package's skin** — `styles/select.css` and `styles/flatpickr.css`.
-   They restate only colour, radius, and border, each value reading a `--sw-*`
-   variable.
-3. **Your theme** — the `--sw-*` variables you set. `styles/variables.css` ships
-   defaults; your overrides win by coming later or by higher specificity.
-
-```js
-import "choices.js/public/assets/styles/choices.css";
-import "flatpickr/dist/flatpickr.css";
-import "@propitech/stimulus-widgets/styles/all.css"; // variables + both skins
-```
-
-`all.css` is `variables.css` + `select.css` + `flatpickr.css`. Import the pieces
-individually if you only use one widget.
-
-### Variable reference
-
-| Variable                | Default (light) | Paints                                 |
-| ----------------------- | --------------- | -------------------------------------- |
-| `--sw-surface`          | `#ffffff`       | Control and calendar background        |
-| `--sw-surface-emphasis` | `#f3f4f6`       | Hover / raised rows                    |
-| `--sw-surface-inset`    | `#f9fafb`       | Dropdown and popup panel               |
-| `--sw-text`             | `#111827`       | Primary text                           |
-| `--sw-muted`            | `#6b7280`       | Weekdays, disabled days, separators    |
-| `--sw-border`           | `#d1d5db`       | Hairlines                              |
-| `--sw-border-strong`    | `#9ca3af`       | Emphasised borders                     |
-| `--sw-accent`           | `#4f46e5`       | Selected fill, focus ring, "today"     |
-| `--sw-accent-contrast`  | `#ffffff`       | Text/number on an accent fill          |
-| `--sw-accent-soft`      | `#e0e7ff`       | In-range tint                          |
-| `--sw-accent-emphasis`  | `#4338ca`       | Accent hover                           |
-| `--sw-radius`           | `0.5rem`        | Corner radius                          |
-| `--sw-ring-width`       | `1px`           | Focus ring width                       |
-| `--sw-shadow`           | (elevation)     | Calendar / dropdown shadow             |
-| `--sw-font`             | `inherit`       | Calendar header month/year font family |
-
-`styles/variables.css` also ships a `.dark` block that flips every colour, so a
-single rule set serves both themes — you do not write light and dark rules, only
-light and dark **variable values**.
-
-### Recipe A — plain CSS
-
-Set the variables in your own stylesheet. Put dark values under whatever selector
-your app toggles for dark mode (here, a `.dark` class on an ancestor):
+Set the `--sw-*` variables in a stylesheet that loads after the package's
+`all.css`:
 
 ```css
 :root {
-  --sw-surface: #fffdf9;
-  --sw-text: #2b2118;
-  --sw-accent: #84446f; /* your brand */
+  --sw-accent: #84446f;
   --sw-accent-contrast: #ffffff;
+  --sw-accent-emphasis: #6b3559;
   --sw-accent-soft: #f0e2ec;
   --sw-radius: 0.75rem;
 }
 
 .dark {
-  --sw-surface: #241c22;
-  --sw-text: #f4ecf1;
-  --sw-accent: #b57fa3;
-  --sw-accent-soft: #3a2a34;
+  --sw-accent: #d9a3c7;
+  --sw-accent-contrast: #2b1824;
+  --sw-accent-emphasis: #e8c3db;
+  --sw-accent-soft: #4a2f42;
 }
 ```
 
-Prefer OS-driven dark mode? Move the dark values into a media query instead of a
-class:
+Give every colour you set in `:root` a value in `.dark` too. Otherwise the light
+one stays in dark mode. Keep both blocks outside any `@layer`, or the package's
+defaults win.
+
+The variables change the select, the datepicker and the timepicker. The avatar
+upload doesn't use them: it has Uppy's own stylesheets. The text field of a date
+or time picker keeps the styles your app gives it.
+
+These are the variables. Their light and dark defaults are in
+[`styles/variables.css`](styles/variables.css).
+
+| Variable                | What it paints                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `--sw-surface`          | Background of the calendar and the time popup                                              |
+| `--sw-surface-inset`    | Background of the select's dropdown                                                        |
+| `--sw-surface-emphasis` | Days of the month, month arrows and time fields under the pointer                          |
+| `--sw-text`             | Text of the select and its options, the month, the days and the time                       |
+| `--sw-muted`            | Placeholder of a single select, "no results" text, disabled days, days outside the month   |
+| `--sw-border`           | Borders of the closed select, the calendar and the time popup                              |
+| `--sw-accent`           | Selected day of the month, today, chips of a multiple select, border of a focused select   |
+| `--sw-accent-contrast`  | Text on a selected day of the month or a chip                                              |
+| `--sw-accent-emphasis`  | Selected day under the pointer                                                             |
+| `--sw-accent-soft`      | Days of the month between the two ends of a range, except today                            |
+| `--sw-radius`           | Corners of the closed select, chips, the calendar, the time popup and days outside a range |
+| `--sw-ring-width`       | Width of the ring around a focused select                                                  |
+| `--sw-shadow`           | Shadow of the calendar and the time popup                                                  |
+| `--sw-font`             | Font of the month in the calendar header                                                   |
+
+Some parts keep the libraries' own colours, and several are hard to read in dark
+mode. Add [these rules](#restyle-a-part-the-variables-dont-reach) to make them
+follow your variables.
+
+When you pick colours, check that these pairs have a contrast of at least 4.5:1,
+in light and in dark:
+
+- `--sw-accent-contrast` on `--sw-accent`
+- `--sw-accent-contrast` on `--sw-accent-emphasis`
+- `--sw-accent` on `--sw-surface`
+
+### Follow the system's dark mode
+
+The package's dark colours apply inside an element with the class `dark`. If
+your app follows the system setting instead, copy the whole `.dark` block from
+[`styles/variables.css`](styles/variables.css) into a media query, after your
+light values. Then change the colours you want:
 
 ```css
 @media (prefers-color-scheme: dark) {
   :root {
-    --sw-surface: #241c22;
-    /* … */
+    /* every variable of the .dark block */
   }
 }
 ```
 
-### Recipe B — Tailwind
+### Use your Tailwind colours
 
-Two options, depending on how your design tokens are defined.
-
-**Point the variables at your tokens.** If your palette is exposed as CSS
-variables (Tailwind v4 `@theme`, or any token layer), just map them:
+If your colours are CSS variables, as in a Tailwind 4 `@theme`, point the
+widgets at them. Pick your own shades and check the pairs above:
 
 ```css
 :root {
-  --sw-surface: var(--color-surface-50);
-  --sw-text: var(--color-surface-900);
   --sw-accent: var(--color-primary-700);
   --sw-accent-contrast: #ffffff;
+  --sw-accent-emphasis: var(--color-primary-800);
   --sw-accent-soft: var(--color-primary-100);
 }
+
 .dark {
-  --sw-surface: var(--color-surface-800);
-  --sw-accent: var(--color-primary-600);
+  --sw-accent: var(--color-primary-300);
+  --sw-accent-contrast: var(--color-primary-950);
+  --sw-accent-emphasis: var(--color-primary-200);
+  --sw-accent-soft: var(--color-primary-900);
 }
 ```
 
-**Re-skin with `@apply`.** If you would rather write Tailwind utilities against
-the class hooks, do it in a **cascade layer that comes after `utilities`** so
-your rules win by layer order without a specificity fight. This is how
-dance_school themes flatpickr:
+### Import the styles of one widget
+
+`all.css` holds the variables and the styles of the select and both pickers. If
+you only use the select, import these instead:
+
+```js
+import "choices.js/public/assets/styles/choices.css";
+import "@propitech/stimulus-widgets/styles/variables.css";
+import "@propitech/stimulus-widgets/styles/select.css";
+```
+
+For the datepicker and the timepicker, import these:
+
+```js
+import "flatpickr/dist/flatpickr.css";
+import "@propitech/stimulus-widgets/styles/variables.css";
+import "@propitech/stimulus-widgets/styles/flatpickr.css";
+```
+
+Don't leave out `variables.css`: the other files take their colours from it.
+
+## Restyle a part the variables don't reach
+
+Write a rule for the part's class, in a stylesheet that loads after the
+package's. Start with these rules. They cover most of the parts that keep the
+libraries' own colours and are hard to read or stand out, mainly in dark mode:
+
+```css
+/* The highlighted and the selected option */
+.choices__list[aria-expanded] .choices__item--selectable.is-highlighted,
+.choices__list[aria-expanded] .choices__item--selectable.is-selected {
+  background-color: var(--sw-surface-emphasis);
+}
+
+/* The border of the open dropdown */
+.is-open .choices__list[aria-expanded] {
+  border-color: var(--sw-border);
+}
+
+/* The search field of a single select */
+.choices[data-type*="select-one"] .choices__input {
+  border-color: var(--sw-border);
+  background-color: transparent;
+}
+
+/* The arrow of a single select, closed and open */
+.choices[data-type*="select-one"]:not(.is-open)::after {
+  border-top-color: var(--sw-text);
+}
+
+.choices[data-type*="select-one"].is-open::after {
+  border-bottom-color: var(--sw-text);
+}
+
+/* A disabled select */
+.choices.is-disabled .choices__inner,
+.choices.is-disabled .choices__input {
+  background-color: var(--sw-surface-emphasis);
+}
+
+.choices.is-disabled .choices__list--single .choices__item {
+  color: var(--sw-muted);
+}
+
+/* The weekday names and the year */
+span.flatpickr-weekday {
+  color: var(--sw-muted);
+}
+
+.flatpickr-current-month input.cur-year,
+.flatpickr-current-month input.cur-year[disabled] {
+  color: var(--sw-text);
+}
+
+/* Today and the days outside the month, in a range */
+.flatpickr-day.inRange:not(
+    .selected,
+    .flatpickr-disabled,
+    .today:hover,
+    .today:focus
+  ) {
+  border-color: var(--sw-accent-soft);
+  background-color: var(--sw-accent-soft);
+  color: var(--sw-text);
+}
+
+/* A selected day outside the month, or with the keyboard's focus */
+.flatpickr-calendar .flatpickr-day.selected:not(:hover) {
+  border-color: var(--sw-accent);
+  background-color: var(--sw-accent);
+  color: var(--sw-accent-contrast);
+}
+```
+
+You can rely on the classes below. If your rule changes nothing, the library has
+a more specific one for the same part: find it in the browser's inspector and
+copy its selector.
+
+| Class                                                                     | Part                                 |
+| ------------------------------------------------------------------------- | ------------------------------------ |
+| `.choices`                                                                | The whole select                     |
+| `.choices.is-focused`                                                     | The select while it has the focus    |
+| `.choices__inner`                                                         | The box that shows the choice        |
+| `.choices__placeholder`                                                   | The placeholder of a single select   |
+| `.choices__input::placeholder`                                            | The placeholder of a multiple select |
+| `.choices__list--multiple .choices__item`                                 | A chip in a multiple select          |
+| `.choices__list--dropdown`                                                | The dropdown                         |
+| `.choices__item--choice`                                                  | An option in the dropdown            |
+| `.choices__list[aria-expanded] .choices__item--selectable.is-highlighted` | The highlighted option               |
+| `.has-no-results`                                                         | The "no results" text                |
+| `.flatpickr-calendar`                                                     | The calendar, or the time popup      |
+| `.flatpickr-months`                                                       | The header with the month            |
+| `span.flatpickr-weekday`                                                  | A weekday name                       |
+| `.flatpickr-day`                                                          | A day                                |
+| `.flatpickr-day.today`                                                    | Today                                |
+| `.flatpickr-day.selected`                                                 | The selected day                     |
+| `.flatpickr-day.inRange`                                                  | A day inside a range                 |
+| `.flatpickr-time`                                                         | The row with the time                |
+| `.flatpickr-time .numInput`                                               | The hour or the minutes              |
+
+### Write the rules with `@apply`
+
+With Tailwind 4, put your rules in a layer that comes after `utilities`, and
+import the widgets' styles into `components`. Do this in the stylesheet that
+imports Tailwind:
 
 ```css
 @layer theme, base, components, utilities, widgets;
 
+@import "tailwindcss";
+@import "choices.js/public/assets/styles/choices.css" layer(components);
+@import "flatpickr/dist/flatpickr.css" layer(components);
+@import "@propitech/stimulus-widgets/styles/all.css" layer(components);
+
 @layer widgets {
-  .flatpickr-day.selected {
-    @apply bg-primary-700 text-white dark:bg-primary-600;
+  .flatpickr-day {
+    @apply rounded-full;
   }
 }
 ```
 
-Import the library base CSS and this package's skin into the `components` layer,
-your `@apply` overrides into the later `widgets` layer.
+Remove the JavaScript imports of those three stylesheets. Styles outside a layer
+win over your `widgets` layer, so your rules would do nothing.
 
-### Class-hook reference
+## Set an option that has no attribute
 
-For structural tweaks the variables don't cover, target these stable classes.
-They are the libraries' own defaults, restated in `src/choices_config.js`
-(Choices) and used as-is by flatpickr.
-
-**Choices** — `.choices`, `.choices__inner`, `.choices.is-focused`,
-`.choices__list--dropdown`, `.choices__item--choice`, `.is-highlighted`,
-`.choices__list--multiple .choices__item`, `.choices__placeholder`,
-`.has-no-results`.
-
-**flatpickr** — `.flatpickr-calendar`, `.flatpickr-months`, `.flatpickr-weekday`,
-`.flatpickr-day`, `.flatpickr-day.today`, `.flatpickr-day.selected`,
-`.flatpickr-day.inRange`, `.flatpickr-time`, `.flatpickr-time .numInput`.
-
-### Dark mode & contrast
-
-The selected day / chip uses `--sw-accent` as the fill and `--sw-accent-contrast`
-as the text on it. When you retheme, keep that pair AA-legible (≥ 4.5:1 for the
-day number) — it is the one place a low-contrast accent shows up as an
-unreadable selection.
-
-## Customizing the JavaScript
-
-### Options via Stimulus values
-
-The common options are exposed as Stimulus values on the wrapper — no JavaScript
-required. See the [options table in the README](README.md#options). Examples:
-
-```html
-<!-- A select without the search box, with a remove button on chips -->
-<div
-  data-controller="stimulus-select"
-  data-stimulus-select-search-enabled-value="false"
-  data-stimulus-select-remove-item-button-value="true"
->
-  <select multiple name="tags">
-    …
-  </select>
-</div>
-
-<!-- A datepicker bounded to this year, day/month/year format -->
-<div
-  data-controller="datepicker"
-  data-datepicker-date-format-value="d/m/Y"
-  data-datepicker-min-date-value="2026-01-01"
-  data-datepicker-max-date-value="2026-12-31"
->
-  <input type="text" data-datepicker-target="input" autocomplete="off" />
-</div>
-```
-
-### The `options` escape hatch
-
-Choices and flatpickr accept far more options than are surfaced as values. To
-pass any of them, subclass the controller and override the `options` getter — it
-is merged **last**, so it wins over the defaults and the values:
+The options you can set in the HTML are in the [README](README.md#options). For
+any other option of
+[Choices](https://github.com/Choices-js/Choices#configuration-options) or
+[flatpickr](https://flatpickr.js.org/options/), subclass the controller and
+return the option from `options`. What you return there wins over the defaults
+and over the attributes. This datepicker selects a range, in weeks that start on
+Monday:
 
 ```js
+// range_datepicker_controller.js
 import { DatepickerController } from "@propitech/stimulus-widgets";
 
 export default class extends DatepickerController {
   get options() {
-    return { weekNumbers: true, locale: { firstDayOfWeek: 1 } };
+    return { mode: "range", locale: { firstDayOfWeek: 1 } };
   }
 }
 ```
 
-Register it under any identifier you like:
+Don't override `connect` or `disconnect` in your class: they build and remove
+the widget.
+
+Register it under a name of your choice:
 
 ```js
-import RangeDatepicker from "./controllers/range_datepicker_controller.js";
-application.register("range-datepicker", RangeDatepicker);
+import RangeDatepickerController from "./range_datepicker_controller.js";
+
+application.register("range-datepicker", RangeDatepickerController);
 ```
 
-### Extending safely — keep the contract
+Then use that name in every attribute, not only in `data-controller`. If one
+still says `data-datepicker-target`, no calendar appears and you get no error.
 
-Every controller extends `WidgetController`, which owns the Turbo-safe lifecycle.
-When you subclass, **implement `buildWidget()` and nothing else about the
-lifecycle** — do not override `connect`, `disconnect`, or add your own
-`turbo:before-cache` listener. `buildWidget()` returns the library instance (or a
-falsy value if its target is missing); the base class builds it once, tears it
-down on `turbo:before-cache` and `disconnect`, and re-inits on restore.
-
-```js
-import { WidgetController } from "@propitech/stimulus-widgets";
-import SomeLibrary from "some-library";
-
-// data-controller="some-widget" on a WRAPPER; the library reparents the input.
-export default class extends WidgetController {
-  static targets = ["input"];
-
-  buildWidget() {
-    if (!this.hasInputTarget) return null;
-    return new SomeLibrary(this.inputTarget, { ...this.options });
-  }
-}
+```html
+<div
+  data-controller="range-datepicker"
+  data-range-datepicker-date-format-value="d/m/Y"
+  data-range-datepicker-min-date-value="01/01/2027"
+  data-range-datepicker-max-date-value="31/12/2027"
+>
+  <input type="text" data-range-datepicker-target="input" autocomplete="off" />
+</div>
 ```
 
-The rule this preserves: **the controller sits on a stable wrapper, never the
-element the library moves.** Break it — bind the controller to the input the
-library reparents, and destroy it on `disconnect` — and you get an infinite
-`connect`/`disconnect` loop that hangs the browser. That is the bug this whole
-package exists to prevent; the base class is how it stays prevented.
+Write the earliest and latest dates in the picker's own date format, as here.
+With `d/m/Y`, a limit written `2027-01-01` is read as another date, without an
+error.
 
-### Extending the avatar upload
+To change every datepicker without touching the HTML, register your class as
+`datepicker` after you call `registerWidgets`. It then replaces the package's
+controller.
 
-`AvatarUploadController` is itself a base built on `WidgetController`. It wires the
-shared Uppy kernel — inline Dashboard, image editor, ActiveStorage upload,
-`signed_id` capture, and the same Turbo-safe lifecycle — and leaves the richer,
-app-specific behaviour to a subclass through the hooks below. Override the hooks,
-never the lifecycle: do not touch `connect`, `disconnect`, `buildWidget` or
-`unmountWidget`.
+## Extend the avatar upload
 
-- `coreOptions` — getter for the Uppy constructor options. It **replaces** the
-  base options, so spread `super.coreOptions` (see below).
-- `dashboardOptions`, `imageEditorOptions` — getters merged over the base
-  Dashboard / ImageEditor options.
-- `onUppy(uppy)` — runs after the base plugins are wired, to `.use()` extra
-  plugins and bind extra events on the instance.
-- `uploadSucceeded(file, response)` — runs after the `signed_id` is written to the
-  hidden input, e.g. to submit the form.
+`AvatarUploadController` doesn't read `options`. Subclass it and override the
+hooks you need:
+
+- `dashboardOptions` and `imageEditorOptions` return options for Uppy's
+  [Dashboard](https://uppy.io/docs/dashboard/) and
+  [Image Editor](https://uppy.io/docs/image-editor/). They're added to the
+  package's own.
+- `onUppy(uppy)` runs once the package's plugins are in place. Add your own
+  plugins and event listeners there.
+- `uploadSucceeded(file, response)` runs after each successful upload, when the
+  hidden input already holds the `signed_id`.
+- `coreOptions` returns the options of Uppy itself. It replaces the package's,
+  so start from `super.coreOptions`.
+
+Don't override `connect`, `disconnect`, `buildWidget` or `unmountWidget`.
+
+This one adds a webcam and submits the form after the upload. Install
+`@uppy/webcam` in your app first, because this package doesn't bring it.
 
 ```js
+// avatar_upload_controller.js
 import { AvatarUploadController } from "@propitech/stimulus-widgets";
 import Dashboard from "@uppy/dashboard";
 import Webcam from "@uppy/webcam";
+import "@uppy/webcam/css/style.min.css";
 
-// data-controller="avatar-upload" on the wrapper (see the README markup).
 export default class extends AvatarUploadController {
   get dashboardOptions() {
-    return { height: 600, plugins: ["Webcam", "ImageEditor"] };
+    return { height: 600 };
   }
 
   onUppy(uppy) {
@@ -273,13 +341,13 @@ export default class extends AvatarUploadController {
 }
 ```
 
-Register the subclass under `avatar-upload` (or any identifier you like). Keep
-app-only plugins such as `@uppy/webcam` in your app's own dependencies — the
-package peers only the base kernel, so consumers that do not add a webcam never
-pull it.
+Register it as `avatar-upload` to keep the HTML from the
+[README](README.md#avatar-upload). Under another name, that name goes in every
+attribute.
 
-To change one Uppy option or restriction, spread both the base options and their
-`restrictions`:
+To change one of Uppy's restrictions, copy the package's restrictions too.
+Without them, the limits on the number of files, their type and their size are
+gone.
 
 ```js
 import { AvatarUploadController } from "@propitech/stimulus-widgets";
@@ -297,78 +365,106 @@ export default class extends AvatarUploadController {
 }
 ```
 
-Leaving out `...super.coreOptions.restrictions` drops the one-file, file-type and
-size limits.
+## Register only some widgets, or rename them
 
-### Using the ActiveStorage uploader outside `AvatarUploadController`
+Pass the names you want to `registerWidgets`:
 
-A widget that builds its own Uppy instance instead of subclassing
-`AvatarUploadController` (a dropzone, say) still needs the same ActiveStorage
-upload plugin. It ships as its own export, so it never has to be installed
-separately:
+```js
+import { registerWidgets } from "@propitech/stimulus-widgets";
+
+registerWidgets(application, { only: ["datepicker", "timepicker"] });
+```
+
+`only` takes `stimulus-select`, `datepicker` and `timepicker`. Any other name is
+ignored without an error, `avatar-upload` included.
+
+If a name is already taken in your app, leave it out of `only`. Register the
+controller yourself under another name, and use that name in every attribute:
+
+```js
+import { SelectController } from "@propitech/stimulus-widgets";
+
+application.register("fancy-select", SelectController);
+```
+
+`@propitech/stimulus-widgets` imports the libraries of every widget. If your app
+doesn't have them all installed, the build fails. Import the controllers you use
+from their own paths instead, and register them yourself:
+
+```js
+import DatepickerController from "@propitech/stimulus-widgets/controllers/datepicker";
+
+application.register("datepicker", DatepickerController);
+```
+
+The other paths are `controllers/select`, `controllers/timepicker`,
+`controllers/avatar-upload`, `controllers/widget` for `WidgetController`, and
+`uppy/active-storage-upload` for `ActiveStorageUpload`.
+
+## Wrap another library
+
+Extend `WidgetController` when a library moves or rebuilds the element you give
+it. Write `buildWidget()`, and return the library's instance or, if the target
+is missing, `null`. The instance needs a `destroy()` method.
+
+```js
+// some_widget_controller.js
+import { WidgetController } from "@propitech/stimulus-widgets";
+import SomeLibrary from "some-library";
+
+export default class extends WidgetController {
+  static targets = ["input"];
+
+  buildWidget() {
+    if (!this.hasInputTarget) return null;
+    return new SomeLibrary(this.inputTarget);
+  }
+}
+```
+
+Put `data-controller` on an element around the one the library moves. On the
+moved element itself, the controller connects and disconnects forever and the
+browser hangs.
+
+```html
+<div data-controller="some-widget">
+  <input type="text" data-some-widget-target="input" />
+</div>
+```
+
+`WidgetController` already removes the widget before Turbo caches the page and
+builds it again afterwards. Don't override `connect` or `disconnect`, and don't
+listen to `turbo:before-cache` yourself.
+
+## Upload to ActiveStorage from your own Uppy
+
+If you build your own Uppy instance, a dropzone for example, add the package's
+upload plugin to it:
 
 ```js
 import Uppy from "@uppy/core";
 import { ActiveStorageUpload } from "@propitech/stimulus-widgets";
 
 const uppy = new Uppy();
-uppy.use(ActiveStorageUpload, { directUploadUrl });
+uppy.use(ActiveStorageUpload, {
+  directUploadUrl: "/rails/active_storage/direct_uploads",
+});
 ```
 
-After a cancel, `uppy.upload()` resolves with `successful` and `failed` both
-empty, so check `successful`.
+To know that a file was uploaded, check `successful` in the result of
+`uppy.upload()`. An empty `failed` isn't enough, because after a cancel both are
+empty.
 
-Two options of the plugin set how long an upload waits, in milliseconds, before
-it fails with `upload-error`:
+An upload that waits too long fails with Uppy's `upload-error` event. Two
+options set the waits, in milliseconds:
 
-- `timeout` (default `30 * 1000`): the wait for the `direct_uploads` answer, and
-  the longest gap between two progress events while the file is sent.
-- `firstProgressTimeout` (default `120 * 1000`): the wait from that answer to
-  the first progress event. A file waiting for a free connection reports none.
+- `timeout` is the wait for Rails to answer, and then the longest gap between
+  two progress events while the file is sent. The default is 30 seconds.
+- `firstProgressTimeout` is the wait from that answer to the first progress
+  event. The default is 120 seconds.
 
-`0` turns a wait off, and each option needs its own `0`. An app that uploads
-many files at once should set the plugin's `limit` option, because a file held
-by `limit` has not started its wait.
+`0` turns off that one wait, so set both to `0` to have none.
 
-### Registration variants
-
-**The select, datepicker and timepicker in one call** (the quick-start path):
-
-```js
-import { registerWidgets } from "@propitech/stimulus-widgets";
-registerWidgets(application);
-```
-
-`registerWidgets` does not register avatar upload. Register it by hand:
-
-```js
-import { AvatarUploadController } from "@propitech/stimulus-widgets";
-application.register("avatar-upload", AvatarUploadController);
-```
-
-**A subset:**
-
-```js
-registerWidgets(application, { only: ["datepicker", "timepicker"] });
-```
-
-`only` takes `stimulus-select`, `datepicker` and `timepicker` alone, so
-`only: ["avatar-upload"]` registers nothing and raises no error.
-
-**Manual, for full control or custom identifiers:**
-
-```js
-import {
-  SelectController,
-  DatepickerController,
-  TimepickerController,
-} from "@propitech/stimulus-widgets";
-
-application.register("stimulus-select", SelectController);
-application.register("datepicker", DatepickerController);
-application.register("timepicker", TimepickerController);
-```
-
-The default identifiers are `stimulus-select`, `datepicker`, and `timepicker`.
-Keep them if you want the markup examples to work verbatim; change them if they
-collide with controllers you already have.
+If your users upload many files at once, set `limit` to the number that may
+upload at the same time. The others wait their turn, and that time doesn't count
+towards a timeout.
