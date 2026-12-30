@@ -1,51 +1,42 @@
 # @propitech/stimulus-widgets
 
-Turbo-safe [Stimulus](https://stimulus.hotwired.dev) controllers that wrap
-[Choices.js](https://github.com/Choices-js/Choices) selects,
-[flatpickr](https://flatpickr.js.org) date/time pickers, and an
-[Uppy](https://uppy.io)/ActiveStorage avatar upload, with a themeable,
-variable-driven CSS skin.
-
-The hard part these controllers solve is not calling the library — it is keeping
-it alive under Turbo. A widget library like Choices, flatpickr, or Uppy
-**reparents or injects into its host element** (Choices moves your `<select>`
-into its own container; flatpickr wraps the input and injects a calendar beside
-it; Uppy renders an inline Dashboard into a target). Stimulus reads a DOM move as
-`disconnect` + `connect`, so a controller bound to the moved element that calls
-`destroy()` on `disconnect` re-enters `connect()` forever and **hangs the
-browser**. Every controller here is bound to a **stable wrapper**, tears the
-widget down before Turbo caches the page, and re-initialises on a clean element
-after a back/forward restore. That contract lives in one base class
-(`WidgetController`) so you cannot get it wrong when you extend it.
+[Stimulus](https://stimulus.hotwired.dev) controllers for a select you can
+search, a date picker, a time picker and an avatar upload with an image editor.
+They wrap [Choices.js](https://github.com/Choices-js/Choices),
+[flatpickr](https://flatpickr.js.org) and [Uppy](https://uppy.io), and work with
+or without Turbo.
 
 ## Install
 
-This package is consumed as a **git dependency** — it is not published to a
-registry. Pin a tag (or a commit SHA) so upgrades are deliberate:
+Your app needs a JavaScript bundler, such as esbuild, Vite, Rollup or Webpack.
+Install the package from GitHub, with the libraries it uses:
 
 ```sh
-npm install github:propitech/stimulus-widgets#v0.4.3
-npm install @hotwired/stimulus                        # required peer
-# then only the peers for the widgets you use:
-npm install choices.js                                # stimulus-select
-npm install flatpickr                                 # datepicker / timepicker
-npm install @uppy/core @uppy/dashboard @uppy/image-editor \
-  @rails/activestorage                                # avatar-upload
+npm install "github:propitech/stimulus-widgets#v0.4.3" \
+  @hotwired/stimulus choices.js flatpickr \
+  @uppy/core @uppy/dashboard @uppy/image-editor @rails/activestorage
 ```
 
-That records `"@propitech/stimulus-widgets": "github:propitech/stimulus-widgets#v0.4.3"`
-in your `package.json`. Bump the ref to take a new version.
+If you want only some of the widgets, install Stimulus and the libraries they
+use, then follow
+[Register only some widgets](USAGE.md#register-only-some-widgets-or-rename-them)
+and [Import the styles of one widget](USAGE.md#import-the-styles-of-one-widget).
+The select uses `choices.js`, both pickers use `flatpickr`, and the avatar
+upload uses the last four packages.
 
-Only `@hotwired/stimulus` is a required peer. The library peers
-(`choices.js`, `flatpickr`, the Uppy/ActiveStorage set) are **optional** — install
-just the ones for the widgets you register, and your bundler tree-shakes the rest.
-Your app owns their versions and bundles them once. This package ships ES module
-source (no build step) and is bundled by your existing pipeline (esbuild, Vite,
-Rollup, Webpack).
+If your app uses SimpleForm, add the gem too, and run `bundle install`:
 
-## Quick start
+```ruby
+gem "stimulus_widgets", github: "propitech/stimulus-widgets", tag: "v0.4.3"
+```
 
-Register the controllers on your Stimulus application:
+To update, change the tag in `package.json` and in the `Gemfile`, and install
+again. Keep both at the same tag.
+
+## Register the widgets
+
+Do this where your app starts Stimulus. If it already has an `application`, use
+that one:
 
 ```js
 import { Application } from "@hotwired/stimulus";
@@ -55,8 +46,7 @@ const application = Application.start();
 registerWidgets(application);
 ```
 
-Import the styles — the two library base stylesheets first, then this package's
-skin on top:
+Then import the styles, with the two libraries first:
 
 ```js
 import "choices.js/public/assets/styles/choices.css";
@@ -64,51 +54,78 @@ import "flatpickr/dist/flatpickr.css";
 import "@propitech/stimulus-widgets/styles/all.css";
 ```
 
-Then use the markup. **Always mount `data-controller` on the wrapper, and target
-the child element** — the widget replaces or reparents that child.
+If your app builds its CSS separately, import the same three paths in your
+stylesheet with `@import`, in the same order.
+
+## Add a select or a picker
+
+In HTML, put `data-controller` on an element around the field. If you put it on
+the field itself, the select does nothing and a picker hangs the browser,
+because the library moves the field.
 
 ```html
-<!-- Choices.js select -->
 <div data-controller="stimulus-select">
-  <select name="fruit">
-    <option value="apple">Apple</option>
-    <option value="pear">Pear</option>
+  <select name="lesson[studio_id]">
+    <option value="1">North</option>
+    <option value="2">South</option>
   </select>
 </div>
 
-<!-- flatpickr date -->
 <div data-controller="datepicker">
-  <input type="text" data-datepicker-target="input" autocomplete="off" />
+  <input
+    type="text"
+    name="lesson[starts_on]"
+    data-datepicker-target="input"
+    autocomplete="off"
+  />
 </div>
 
-<!-- flatpickr time -->
 <div data-controller="timepicker" data-timepicker-increment-value="15">
-  <input type="text" data-timepicker-target="input" autocomplete="off" />
+  <input
+    type="text"
+    name="lesson[opens_at]"
+    data-timepicker-target="input"
+    autocomplete="off"
+  />
 </div>
 ```
 
-The pickers use a plain `type="text"` input, not `type="date"`/`type="time"`, so
-the calendar is the skinned flatpickr one on every device rather than the
-browser's native, off-brand control.
+With SimpleForm, the gem writes that HTML for you:
 
-### Avatar upload
+```erb
+<%= simple_form_for @lesson do |f| %>
+  <%= f.input :studio_id, as: :stimulus_select, collection: Studio.all %>
+  <%= f.input :starts_on, as: :datepicker %>
+  <%= f.input :opens_at, as: :timepicker,
+        wrapper_html: { data: { timepicker_increment_value: 15 } },
+        input_html: { value: @lesson.opens_at&.strftime("%H:%M") } %>
+<% end %>
+```
 
-`AvatarUploadController` wraps Uppy's inline Dashboard + image editor and uploads
-through ActiveStorage. Unlike the pickers it is **not auto-registered**: it is a
-base most apps subclass to add their own touches (a webcam, a zoom slider, theme
-sync), then register under `avatar-upload`. Register the bare base directly if you
-only need the plain crop-and-upload:
+Every attribute under [Options](#options) goes in `wrapper_html`, as
+`data: { … }`. In `input_html` it does nothing, and you get no error. Classes and
+other attributes of the field go in `input_html`.
+
+The time picker needs that `value` because Rails writes a saved time with a date
+in front, `2000-01-01 09:30:00 UTC`, and the picker would read it as 20:00.
+
+The gem sets `data-controller` on the wrapper and replaces one you give there. If
+you need a controller of your own, put it on an element around the input.
+
+## Avatar upload
+
+Register this one yourself, next to `registerWidgets`, and import Uppy's styles:
 
 ```js
 import { AvatarUploadController } from "@propitech/stimulus-widgets";
-application.register("avatar-upload", AvatarUploadController);
-```
-
-```js
 import "@uppy/core/css/style.min.css";
 import "@uppy/dashboard/css/style.min.css";
 import "@uppy/image-editor/css/style.min.css";
+
+application.register("avatar-upload", AvatarUploadController);
 ```
+
+It has no SimpleForm input, so write the HTML inside your form:
 
 ```html
 <div
@@ -124,115 +141,75 @@ import "@uppy/image-editor/css/style.min.css";
 </div>
 ```
 
-On a successful upload the ActiveStorage `signed_id` is written to the `signedId`
-input. Removing that photo, or taking the widget down while the photo is still in
-it, empties the input, so an app should read an empty value as no new photo. To
-extend — add a webcam or a zoom slider, submit the form on success — subclass and
-use the hooks (`onUppy`, `uploadSucceeded`, the option getters); see
-[USAGE.md](USAGE.md#extend-the-avatar-upload). Do not override the lifecycle.
+The photo goes to ActiveStorage when the user presses Upload in the widget, and
+the hidden field then holds its `signed_id`. Without a new photo, the field is
+empty. Rails deletes the saved photo when it gets that empty value, so drop it in
+your action:
+
+```ruby
+attributes = user_params
+attributes.delete(:avatar) if attributes[:avatar].blank?
+@user.update(attributes)
+```
 
 ## Options
 
-Set options declaratively with Stimulus values on the wrapper.
+Set these on the element that has `data-controller`:
 
-| Controller        | Value attribute                                 | Default                      | Effect                                                                            |
-| ----------------- | ----------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------- |
-| `stimulus-select` | `data-stimulus-select-search-enabled-value`     | `true`                       | Show the type-to-filter search box                                                |
-| `stimulus-select` | `data-stimulus-select-remove-item-button-value` | `false`                      | Show a remove (×) button on chosen items                                          |
-| `stimulus-select` | `data-stimulus-select-placeholder-value`        | —                            | Placeholder text for an empty control                                             |
-| `datepicker`      | `data-datepicker-date-format-value`             | `Y-m-d`                      | flatpickr date format                                                             |
-| `datepicker`      | `data-datepicker-min-date-value`                | —                            | Earliest selectable date                                                          |
-| `datepicker`      | `data-datepicker-max-date-value`                | —                            | Latest selectable date                                                            |
-| `timepicker`      | `data-timepicker-increment-value`               | `5`                          | Minute step                                                                       |
-| `timepicker`      | `data-timepicker-date-format-value`             | `H:i`                        | flatpickr time format (24h when `H:i`)                                            |
-| `avatar-upload`   | `data-avatar-upload-direct-upload-url-value`    | —                            | ActiveStorage direct-upload URL (falls back to `<meta name="direct-upload-url">`) |
-| `avatar-upload`   | `data-avatar-upload-allowed-file-types-value`   | `["image/png","image/jpeg"]` | JSON array of accepted MIME types                                                 |
-| `avatar-upload`   | `data-avatar-upload-max-file-size-value`        | —                            | Max upload size in bytes (unset = no limit)                                       |
+| Attribute                                       | Default                      | What it does                                                                                       |
+| ----------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| `data-stimulus-select-search-enabled-value`     | `true`                       | Shows the search field                                                                             |
+| `data-stimulus-select-remove-item-button-value` | `false`                      | Shows a button that removes the choice                                                             |
+| `data-stimulus-select-placeholder-value`        | none                         | Text to show while nothing is chosen, see below                                                    |
+| `data-datepicker-date-format-value`             | `Y-m-d`                      | Format of the date, in [flatpickr's letters](https://flatpickr.js.org/formatting/)                 |
+| `data-datepicker-min-date-value`                | none                         | Earliest date, or `today`                                                                          |
+| `data-datepicker-max-date-value`                | none                         | Latest date, or `today`                                                                            |
+| `data-timepicker-increment-value`               | `5`                          | Minutes between two steps                                                                          |
+| `data-timepicker-date-format-value`             | `H:i`                        | Format of the time, in the same letters. The popup has AM and PM unless this is `H:i`              |
+| `data-avatar-upload-direct-upload-url-value`    | none                         | Where to send the photo. If you leave it out, the URL in `<meta name="direct-upload-url">` is used |
+| `data-avatar-upload-allowed-file-types-value`   | `["image/png","image/jpeg"]` | File types the user can choose, as a JSON array                                                    |
+| `data-avatar-upload-max-file-size-value`        | none                         | Largest file, in bytes                                                                             |
 
-For select, datepicker and timepicker options not surfaced as values, subclass
-the controller and override the `options` getter — see
-[USAGE.md](USAGE.md#set-an-option-that-has-no-attribute). Avatar upload does not
-read `options`; see [USAGE.md](USAGE.md#extend-the-avatar-upload).
+With a placeholder, a single select needs `<option value=""></option>` as its
+first option. Without it, the form sends the first option while the placeholder
+still shows. SimpleForm adds that empty option unless you turn off
+`include_blank`.
 
-## The lifecycle contract
-
-If you extend or replace these controllers, keep the contract that makes them
-Turbo-safe. `WidgetController` (the base class) enforces it:
-
-1. **Mount on a stable wrapper**, never the element the library moves. A
-   controller on the moved element loops `connect`/`disconnect` forever.
-2. **Build the widget on a child element** (`buildWidget()` in a subclass).
-3. **Tear down on `turbo:before-cache`** so Turbo snapshots clean markup; a
-   restore then re-inits on a plain element, not over the widget's own injected
-   DOM.
-4. **Guard re-init** — never build twice.
-
-A regression here _hangs the browser_, so the test suite asserts the
-wrapper-not-element invariant headlessly (`test/lifecycle.spec.js`) — a fast fail
-instead of a hung CI run.
-
-## Customizing
-
-- [Change the colours](USAGE.md#change-the-colours), in plain CSS or with your
-  Tailwind colours.
-- [Restyle a part the variables don't reach](USAGE.md#restyle-a-part-the-variables-dont-reach),
-  by its class.
-- [Set an option that has no attribute](USAGE.md#set-an-option-that-has-no-attribute).
-- [Extend the avatar upload](USAGE.md#extend-the-avatar-upload).
-- [Register only some widgets, or rename them](USAGE.md#register-only-some-widgets-or-rename-them).
-- [Wrap another library](USAGE.md#wrap-another-library).
-- [Upload to ActiveStorage from your own Uppy](USAGE.md#upload-to-activestorage-from-your-own-uppy).
-
-## Compatibility
-
-- Stimulus `>= 3.0`, Turbo (any version — the controllers only listen for
-  `turbo:before-cache`; without Turbo that event never fires and they still work)
-- `choices.js` `>= 10`, `flatpickr` `>= 4.6`
-- `disableMobile: true` keeps the skinned flatpickr calendar on touch devices
-  rather than falling back to the OS picker.
-
-## Rails / SimpleForm
-
-The repository also ships a small Ruby gem, **`stimulus_widgets`**, so an ERB
-template never hand-writes the wrapper/target markup (and never mounts
-`data-controller` on the moved input by mistake). The gem is versioned in
-lockstep with the JS package — consume both at the same tag:
-
-```ruby
-# Gemfile
-gem "stimulus_widgets", github: "propitech/stimulus-widgets", tag: "v0.4.3"
-```
-
-```jsonc
-// package.json — same tag
-"@propitech/stimulus-widgets": "github:propitech/stimulus-widgets#v0.4.3"
-```
-
-It registers three SimpleForm inputs (`simple_form` `>= 5.0`) in SimpleForm's own
-lookup namespace, so `as:` resolves them with plain `simple_form_for` or an app's
-custom `SimpleForm::FormBuilder` — no `map_type` wiring:
+Write the field's own value and both date limits in the picker's format. In
+another format they become another date, without an error. In Rails, a `d/m/Y`
+picker looks like this:
 
 ```erb
-<%= simple_form_for @lesson do |f| %>
-  <%= f.input :starts_on, as: :datepicker %>
-  <%= f.input :opens_at,  as: :timepicker %>
-  <%= f.input :studio_id, as: :stimulus_select, collection: Studio.all %>
-<% end %>
+<%= f.input :starts_on, as: :datepicker,
+      wrapper_html: { data: { datepicker_date_format_value: "d/m/Y",
+                              datepicker_min_date_value: "01/01/2027" } },
+      input_html: { value: @lesson.starts_on&.strftime("%d/%m/%Y") } %>
 ```
 
-Each input emits **only** the lifecycle contract: `data-controller` on the
-SimpleForm wrapper, and `data-<id>-target="input"` on the field (the select
-controller finds its own `<select>`, so that input gets no target). Everything
-else stays yours — pass Stimulus value options and design classes through the
-usual `input_html:` / `wrapper_html:`, which are preserved:
+## Change the look or add to a widget
 
-```erb
-<%= f.input :opens_at, as: :timepicker,
-      input_html: { data: { timepicker_increment_value: 15 } } %>
+[USAGE.md](USAGE.md) shows how to:
+
+- [change the colours](USAGE.md#change-the-colours) of the select and the pickers
+- [restyle a part the variables don't reach](USAGE.md#restyle-a-part-the-variables-dont-reach)
+- [set an option that has no attribute](USAGE.md#set-an-option-that-has-no-attribute)
+- [extend the avatar upload](USAGE.md#extend-the-avatar-upload), with a webcam for example
+- [register only some widgets, or rename them](USAGE.md#register-only-some-widgets-or-rename-them)
+- [wrap another library](USAGE.md#wrap-another-library)
+- [upload to ActiveStorage from your own Uppy](USAGE.md#upload-to-activestorage-from-your-own-uppy)
+
+## Run the tests
+
+To work on this package, run its tests in a clone of the repository:
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+
+bundle install
+bundle exec rspec
 ```
-
-The gem styles nothing; your app owns the input classes (via its SimpleForm
-wrapper config or `input_html: { class: … }`) and the CSS skin.
 
 ## License
 

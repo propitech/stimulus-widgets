@@ -19,7 +19,7 @@ import WidgetController from "./widget_controller.js";
 //
 // Options via Stimulus values:
 //   data-datepicker-date-format-value="d/m/Y"   (default "Y-m-d")
-//   data-datepicker-min-date-value="2020-01-01"
+//   data-datepicker-min-date-value="01/01/2020" (in the date format above)
 //   data-datepicker-max-date-value="today"
 //
 // `allowInput` lets a user type into the field; flatpickr commits the typed
