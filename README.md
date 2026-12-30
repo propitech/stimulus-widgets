@@ -129,7 +129,7 @@ input. Removing that photo, or taking the widget down while the photo is still i
 it, empties the input, so an app should read an empty value as no new photo. To
 extend — add a webcam or a zoom slider, submit the form on success — subclass and
 use the hooks (`onUppy`, `uploadSucceeded`, the option getters); see
-[USAGE.md](USAGE.md#extending-the-avatar-upload). Do not override the lifecycle.
+[USAGE.md](USAGE.md#extend-the-avatar-upload). Do not override the lifecycle.
 
 ## Options
 
@@ -151,8 +151,8 @@ Set options declaratively with Stimulus values on the wrapper.
 
 For select, datepicker and timepicker options not surfaced as values, subclass
 the controller and override the `options` getter — see
-[USAGE.md](USAGE.md#the-options-escape-hatch). Avatar upload does not read
-`options`; see [USAGE.md](USAGE.md#extending-the-avatar-upload).
+[USAGE.md](USAGE.md#set-an-option-that-has-no-attribute). Avatar upload does not
+read `options`; see [USAGE.md](USAGE.md#extend-the-avatar-upload).
 
 ## The lifecycle contract
 
@@ -173,11 +173,15 @@ instead of a hung CI run.
 
 ## Customizing
 
-- **[USAGE.md](USAGE.md#customizing-the-css)** — theme the widgets by
-  overriding CSS custom properties (plain CSS and Tailwind recipes), plus the
-  stable class-hook reference.
-- **[USAGE.md](USAGE.md#customizing-the-javascript)** — controller options,
-  the `options` escape hatch, subclassing safely, and registration variants.
+- [Change the colours](USAGE.md#change-the-colours), in plain CSS or with your
+  Tailwind colours.
+- [Restyle a part the variables don't reach](USAGE.md#restyle-a-part-the-variables-dont-reach),
+  by its class.
+- [Set an option that has no attribute](USAGE.md#set-an-option-that-has-no-attribute).
+- [Extend the avatar upload](USAGE.md#extend-the-avatar-upload).
+- [Register only some widgets, or rename them](USAGE.md#register-only-some-widgets-or-rename-them).
+- [Wrap another library](USAGE.md#wrap-another-library).
+- [Upload to ActiveStorage from your own Uppy](USAGE.md#upload-to-activestorage-from-your-own-uppy).
 
 ## Compatibility
 
