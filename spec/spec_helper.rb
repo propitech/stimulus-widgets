@@ -26,6 +26,13 @@ class DummyRecord
   attr_accessor :starts_on, :opens_at, :studio_id
 end
 
+# A record that keeps what it was given apart from what it cast, as Active Record does.
+class CastRecord < DummyRecord
+  attr_accessor :opens_at_before_type_cast, :opens_at_came_from_user
+
+  def opens_at_came_from_user? = opens_at_came_from_user
+end
+
 module RenderHelper
   def view
     @view ||= begin
@@ -36,8 +43,8 @@ module RenderHelper
   end
 
   # Render one SimpleForm input and return the parsed form fragment.
-  def render_input(attribute, **opts)
-    html = view.simple_form_for(DummyRecord.new, url: "/", html: { novalidate: true }) do |f|
+  def render_input(attribute, record: DummyRecord.new, **opts)
+    html = view.simple_form_for(record, url: "/", html: { novalidate: true }) do |f|
       f.input(attribute, **opts)
     end
     Nokogiri::HTML5.fragment(html)
