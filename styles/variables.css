@@ -23,7 +23,7 @@
   --sw-accent: #4f46e5; /* selected fill, focus ring, today */
   --sw-accent-contrast: #ffffff; /* text on an accent fill */
   --sw-accent-soft: #e0e7ff; /* in-range tint */
-  --sw-accent-emphasis: #4338ca; /* accent hover */
+  --sw-accent-emphasis: #4338ca; /* accent hover, clicked chip */
   --sw-radius: 0.5rem;
   --sw-ring-width: 1px;
   --sw-shadow:
@@ -39,8 +39,8 @@
   --sw-muted: #9ca3af;
   --sw-border: #374151;
   --sw-border-strong: #4b5563;
-  --sw-accent: #6366f1;
-  --sw-accent-contrast: #ffffff;
+  --sw-accent: #818cf8;
+  --sw-accent-contrast: #111827;
   --sw-accent-soft: #312e81;
-  --sw-accent-emphasis: #818cf8;
+  --sw-accent-emphasis: #a5b4fc;
 }

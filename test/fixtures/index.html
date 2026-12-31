@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>stimulus-widgets fixtures</title>
     <link rel="stylesheet" href="/dist/app.css" />
+    <style>
+      /* The dark page an app has. Most widget parts are transparent over it. */
+      .dark body {
+        background: #111827;
+      }
+    </style>
   </head>
   <body>
     <main>
@@ -17,11 +23,23 @@
         </select>
       </div>
 
+      <div
+        id="chips-field"
+        data-controller="stimulus-select"
+        data-stimulus-select-remove-item-button-value="true"
+      >
+        <label for="bowl">Bowl</label>
+        <select id="bowl" name="bowl" multiple>
+          <option value="apple" selected>Apple</option>
+        </select>
+      </div>
+
       <div id="date-field" data-controller="datepicker">
         <label for="d">Date</label>
         <input
           id="d"
           type="text"
+          value="2027-03-12"
           data-datepicker-target="input"
           autocomplete="off"
         />

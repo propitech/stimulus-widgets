@@ -46,6 +46,32 @@
   color: var(--sw-accent-contrast);
 }
 
+/* A clicked chip. */
+.choices__list--multiple .choices__item.is-highlighted {
+  border-color: var(--sw-accent-emphasis);
+  background-color: var(--sw-accent-emphasis);
+}
+
+/* A chip's remove cross. Choices paints it as a white picture, which can't
+   follow a variable. Here the picture is only the cross's shape, filled with the
+   chip's text colour, on a layer of its own so the button keeps its divider. */
+.choices[data-type*="select-multiple"] .choices__button {
+  background-image: none;
+  color: inherit;
+}
+
+.choices[data-type*="select-multiple"] .choices__button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: currentcolor;
+  mask: var(
+      --choices-icon-cross,
+      url("data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEiIGhlaWdodD0iMjEiIHZpZXdCb3g9IjAgMCAyMSAyMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSIjRkZGIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0yLjU5Mi4wNDRsMTguMzY0IDE4LjM2NC0yLjU0OCAyLjU0OEwuMDQ0IDIuNTkyeiIvPjxwYXRoIGQ9Ik0wIDE4LjM2NEwxOC4zNjQgMGwyLjU0OCAyLjU0OEwyLjU0OCAyMC45MTJ6Ii8+PC9nPjwvc3ZnPg==")
+    )
+    center / var(--choices-button-dimension, 8px) no-repeat;
+}
+
 .choices__input {
   background-color: transparent;
   color: var(--sw-text);

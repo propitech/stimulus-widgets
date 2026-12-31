@@ -46,7 +46,7 @@ These are the variables. Their light and dark defaults are in
 | `--sw-border`           | Borders of the closed select, the calendar and the time popup                              |
 | `--sw-accent`           | Selected day of the month, today, chips of a multiple select, border of a focused select   |
 | `--sw-accent-contrast`  | Text on a selected day of the month or a chip                                              |
-| `--sw-accent-emphasis`  | Selected day under the pointer                                                             |
+| `--sw-accent-emphasis`  | Selected day under the pointer, a clicked chip                                             |
 | `--sw-accent-soft`      | Days of the month between the two ends of a range, except today                            |
 | `--sw-radius`           | Corners of the closed select, chips, the calendar, the time popup and days outside a range |
 | `--sw-ring-width`       | Width of the ring around a focused select                                                  |
