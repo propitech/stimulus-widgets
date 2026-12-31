@@ -3,8 +3,17 @@
 require "spec_helper"
 
 RSpec.describe "stimulus_widgets.gemspec" do
-  let(:files) do
-    Gem::Specification.load(File.expand_path("../stimulus_widgets.gemspec", __dir__)).files
+  let(:gemspec) do
+    Gem::Specification.load(File.expand_path("../stimulus_widgets.gemspec", __dir__))
+  end
+  let(:files) { gemspec.files }
+
+  it "lets the gem be pushed to no gem server" do
+    expect(gemspec.metadata["allowed_push_host"]).to(
+      eq("https://never-published.invalid"),
+      "the gem is never published, and without this key or with a real server there " \
+      "`gem push` sends it: keep the key and a .invalid host, which never resolves"
+    )
   end
 
   it "ships USAGE.md" do
