@@ -77,6 +77,12 @@ RSpec.describe "SimpleForm stimulus-widgets inputs" do
         expect(field_value(saved)).to eq("09:30")
       end
 
+      it "writes an afternoon time on the 24-hour clock" do
+        record = DummyRecord.new(opens_at: Time.utc(2000, 1, 1, 14, 30))
+
+        expect(field_value(record)).to eq("14:30")
+      end
+
       it "shows the cast time of a record loaded from the database" do
         record = CastRecord.new(opens_at: half_past_nine,
                                 opens_at_before_type_cast: "2000-01-01 09:30:00",
