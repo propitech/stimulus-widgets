@@ -12,7 +12,7 @@ Your app needs a JavaScript bundler, such as esbuild, Vite, Rollup or Webpack.
 Install the package from GitHub, with the libraries it uses:
 
 ```sh
-npm install "github:propitech/stimulus-widgets#v0.4.4" \
+npm install "github:propitech/stimulus-widgets#v0.4.5" \
   @hotwired/stimulus choices.js flatpickr \
   @uppy/core @uppy/dashboard @uppy/image-editor @rails/activestorage
 ```
@@ -27,7 +27,7 @@ upload uses the last four packages.
 If your app uses SimpleForm, add the gem too, and run `bundle install`:
 
 ```ruby
-gem "stimulus_widgets", github: "propitech/stimulus-widgets", tag: "v0.4.4"
+gem "stimulus_widgets", github: "propitech/stimulus-widgets", tag: "v0.4.5"
 ```
 
 To update, change the tag in `package.json` and in the `Gemfile`, and install

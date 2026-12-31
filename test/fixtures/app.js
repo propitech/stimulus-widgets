@@ -1,5 +1,9 @@
 import { Application } from "@hotwired/stimulus";
-import { registerWidgets, AvatarUploadController } from "../../src/index.js";
+import {
+  registerWidgets,
+  AvatarUploadController,
+  DatepickerController,
+} from "../../src/index.js";
 
 // Library base styles + our skin — exactly the import order a consumer uses.
 import "choices.js/public/assets/styles/choices.css";
@@ -16,5 +20,13 @@ registerWidgets(application);
 // subclass), so the fixture registers the bare base under `avatar-upload` to
 // exercise its Turbo-safe lifecycle directly.
 application.register("avatar-upload", AvatarUploadController);
+
+// A range picker, built as USAGE.md shows.
+class RangeDatepickerController extends DatepickerController {
+  get options() {
+    return { mode: "range" };
+  }
+}
+application.register("range-datepicker", RangeDatepickerController);
 
 window.stimulus = application;
