@@ -11,12 +11,13 @@ require_relative "wrapper_mount"
 #   f.input :opens_at,  as: :timepicker
 #   f.input :studio_id, as: :stimulus_select, collection: Studio.all
 #
-# Each input only emits the PRO-992 wrapper/target contract; pass Stimulus value
-# options and design classes through the usual `input_html:` / `wrapper_html:`,
-# which are preserved by deep_merge:
+# Each input only emits the PRO-992 wrapper/target contract. Stimulus value
+# options go in `wrapper_html:`, because the controller reads them from the
+# wrapper; classes and other attributes of the field go in `input_html:`. Both
+# are preserved by deep_merge:
 #
 #   f.input :opens_at, as: :timepicker,
-#           input_html: {data: {timepicker_increment_value: 15}}
+#           wrapper_html: {data: {timepicker_increment_value: 15}}
 module SimpleForm
   module Inputs
     # flatpickr calendar over a text input. data-controller="datepicker".
