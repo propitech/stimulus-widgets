@@ -24,12 +24,43 @@
       </div>
 
       <div
+        id="multi-field"
+        data-controller="stimulus-select"
+        data-stimulus-select-placeholder-value="Pick fruit"
+      >
+        <label for="basket">Basket</label>
+        <select id="basket" name="basket" multiple>
+          <optgroup label="Citrus">
+            <option value="lemon">Lemon</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div
         id="chips-field"
         data-controller="stimulus-select"
         data-stimulus-select-remove-item-button-value="true"
       >
         <label for="bowl">Bowl</label>
         <select id="bowl" name="bowl" multiple>
+          <option value="apple" selected>Apple</option>
+        </select>
+      </div>
+
+      <div id="disabled-field" data-controller="stimulus-select">
+        <label for="shelf">Shelf</label>
+        <select id="shelf" name="shelf" disabled>
+          <option value="apple">Apple</option>
+        </select>
+      </div>
+
+      <div
+        id="disabled-chips-field"
+        data-controller="stimulus-select"
+        data-stimulus-select-remove-item-button-value="true"
+      >
+        <label for="crate">Crate</label>
+        <select id="crate" name="crate" multiple disabled>
           <option value="apple" selected>Apple</option>
         </select>
       </div>
@@ -41,6 +72,23 @@
           type="text"
           value="2027-03-12"
           data-datepicker-target="input"
+          autocomplete="off"
+        />
+      </div>
+
+      <!-- Both limits are in one year, so flatpickr disables the year. -->
+      <div
+        id="range-field"
+        data-controller="range-datepicker"
+        data-range-datepicker-min-date-value="2027-01-01"
+        data-range-datepicker-max-date-value="2027-12-31"
+      >
+        <label for="r">Range</label>
+        <input
+          id="r"
+          type="text"
+          value="2027-03-10 to 2027-04-03"
+          data-range-datepicker-target="input"
           autocomplete="off"
         />
       </div>

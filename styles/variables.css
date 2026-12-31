@@ -14,10 +14,10 @@
  */
 :root {
   --sw-surface: #ffffff; /* calendar + time popup background */
-  --sw-surface-emphasis: #f3f4f6; /* day, month arrow, time field on hover */
-  --sw-surface-inset: #f9fafb; /* select dropdown background */
-  --sw-text: #111827; /* primary text */
-  --sw-muted: #6b7280; /* placeholder, disabled days, time separator */
+  --sw-surface-emphasis: #f3f4f6; /* hover, chosen option, disabled select */
+  --sw-surface-inset: #f9fafb; /* select dropdown, disabled chips */
+  --sw-text: #111827; /* primary text, select arrow */
+  --sw-muted: #6b7280; /* placeholder, weekdays, disabled, time separator */
   --sw-border: #d1d5db; /* hairlines */
   --sw-border-strong: #9ca3af; /* read by neither skin */
   --sw-accent: #4f46e5; /* selected fill, focus ring, today */

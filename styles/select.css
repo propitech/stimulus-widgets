@@ -29,6 +29,11 @@
   color: var(--sw-text);
 }
 
+/* Choices recolours the border while the dropdown is open. */
+.is-open .choices__list[aria-expanded] {
+  border-color: var(--sw-border);
+}
+
 .choices__item--choice {
   color: var(--sw-text);
 }
@@ -36,6 +41,23 @@
 .choices__item--choice:hover,
 .choices__item--choice.is-highlighted {
   background-color: var(--sw-surface-emphasis);
+}
+
+/* The highlighted and the selected option. Choices' own rule for them is this
+   specific. */
+.choices__list[aria-expanded] .choices__item--selectable.is-highlighted,
+.choices__list[aria-expanded] .choices__item--selectable.is-selected {
+  background-color: var(--sw-surface-emphasis);
+}
+
+/* The arrow of a single select. Choices' rule for the open one is more
+   specific than the first of these, so the top side stays hidden there. */
+.choices[data-type*="select-one"]::after {
+  border-top-color: var(--sw-text);
+}
+
+.choices[data-type*="select-one"].is-open::after {
+  border-bottom-color: var(--sw-text);
 }
 
 /* Chips in a multi-select. */
@@ -77,15 +99,47 @@
   color: var(--sw-text);
 }
 
+/* The search field of a single select. */
+.choices[data-type*="select-one"] .choices__input {
+  border-color: var(--sw-border);
+  background-color: transparent;
+}
+
+.choices__input::placeholder {
+  color: var(--sw-muted);
+  opacity: 1;
+}
+
 .choices__placeholder {
   color: var(--sw-muted);
   opacity: 1;
 }
 
+/* As the highlighted or selected option, muted text is too faint. */
+.choices__placeholder:where(.is-highlighted, .is-selected) {
+  color: var(--sw-text);
+}
+
 .choices__notice,
 .has-no-results,
-.has-no-choices {
+.has-no-choices,
+.choices__heading {
   color: var(--sw-muted);
+}
+
+/* A disabled select. */
+.choices.is-disabled .choices__inner,
+.choices.is-disabled .choices__input {
+  background-color: var(--sw-surface-emphasis);
+}
+
+.choices.is-disabled .choices__item {
+  color: var(--sw-muted);
+}
+
+.is-disabled .choices__list--multiple .choices__item {
+  border-color: var(--sw-border);
+  background-color: var(--sw-surface-inset);
 }
 
 /* stylelint-enable selector-class-pattern */

@@ -36,26 +36,22 @@ or time picker keeps the styles your app gives it.
 These are the variables. Their light and dark defaults are in
 [`styles/variables.css`](styles/variables.css).
 
-| Variable                | What it paints                                                                             |
-| ----------------------- | ------------------------------------------------------------------------------------------ |
-| `--sw-surface`          | Background of the calendar and the time popup                                              |
-| `--sw-surface-inset`    | Background of the select's dropdown                                                        |
-| `--sw-surface-emphasis` | Days of the month, month arrows and time fields under the pointer                          |
-| `--sw-text`             | Text of the select and its options, the month, the days and the time                       |
-| `--sw-muted`            | Placeholder of a single select, "no results" text, disabled days, days outside the month   |
-| `--sw-border`           | Borders of the closed select, the calendar and the time popup                              |
-| `--sw-accent`           | Selected day of the month, today, chips of a multiple select, border of a focused select   |
-| `--sw-accent-contrast`  | Text on a selected day of the month or a chip                                              |
-| `--sw-accent-emphasis`  | Selected day under the pointer, a clicked chip                                             |
-| `--sw-accent-soft`      | Days of the month between the two ends of a range, except today                            |
-| `--sw-radius`           | Corners of the closed select, chips, the calendar, the time popup and days outside a range |
-| `--sw-ring-width`       | Width of the ring around a focused select                                                  |
-| `--sw-shadow`           | Shadow of the calendar and the time popup                                                  |
-| `--sw-font`             | Font of the month in the calendar header                                                   |
-
-Some parts keep the libraries' own colours, and several are hard to read in dark
-mode. Add [these rules](#restyle-a-part-the-variables-dont-reach) to make them
-follow your variables.
+| Variable                | What it paints                                                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `--sw-surface`          | Background of the calendar and the time popup                                                                                     |
+| `--sw-surface-inset`    | Background of the select's dropdown and of the chips of a disabled multiple select                                                |
+| `--sw-surface-emphasis` | A day, month arrow or time field under the pointer, the highlighted and the selected option, a disabled select                    |
+| `--sw-text`             | Text of the select, its options and its search field, the select's arrow, the month and its arrows, the year, days and the time   |
+| `--sw-muted`            | Placeholders, "no results" text, group headings, a disabled select, weekday names, disabled days, days outside the month, the `:` |
+| `--sw-border`           | Borders of the select, closed and open, the line under its search field, disabled chips, the calendar and the time popup          |
+| `--sw-accent`           | Selected day, today, chips of a multiple select, border of a focused select                                                       |
+| `--sw-accent-contrast`  | Text on a selected day or a chip                                                                                                  |
+| `--sw-accent-emphasis`  | Selected day under the pointer, a clicked chip                                                                                    |
+| `--sw-accent-soft`      | Days between the two ends of a range                                                                                              |
+| `--sw-radius`           | Corners of the closed select, chips, the calendar, the time popup and days outside a range                                        |
+| `--sw-ring-width`       | Width of the ring around a focused select                                                                                         |
+| `--sw-shadow`           | Shadow of the calendar and the time popup                                                                                         |
+| `--sw-font`             | Font of the month in the calendar header                                                                                          |
 
 When you pick colours, check that these pairs have a contrast of at least 4.5:1,
 in light and in dark:
@@ -124,81 +120,21 @@ Don't leave out `variables.css`: the other files take their colours from it.
 ## Restyle a part the variables don't reach
 
 Write a rule for the part's class, in a stylesheet that loads after the
-package's. Start with these rules. They cover most of the parts that keep the
-libraries' own colours and are hard to read or stand out, mainly in dark mode:
+package's. This one writes the weekday names as flatpickr gives them, not in
+capitals:
 
 ```css
-/* The highlighted and the selected option */
-.choices__list[aria-expanded] .choices__item--selectable.is-highlighted,
-.choices__list[aria-expanded] .choices__item--selectable.is-selected {
-  background-color: var(--sw-surface-emphasis);
-}
-
-/* The border of the open dropdown */
-.is-open .choices__list[aria-expanded] {
-  border-color: var(--sw-border);
-}
-
-/* The search field of a single select */
-.choices[data-type*="select-one"] .choices__input {
-  border-color: var(--sw-border);
-  background-color: transparent;
-}
-
-/* The arrow of a single select, closed and open */
-.choices[data-type*="select-one"]:not(.is-open)::after {
-  border-top-color: var(--sw-text);
-}
-
-.choices[data-type*="select-one"].is-open::after {
-  border-bottom-color: var(--sw-text);
-}
-
-/* A disabled select */
-.choices.is-disabled .choices__inner,
-.choices.is-disabled .choices__input {
-  background-color: var(--sw-surface-emphasis);
-}
-
-.choices.is-disabled .choices__list--single .choices__item {
-  color: var(--sw-muted);
-}
-
-/* The weekday names and the year */
 span.flatpickr-weekday {
-  color: var(--sw-muted);
-}
-
-.flatpickr-current-month input.cur-year,
-.flatpickr-current-month input.cur-year[disabled] {
-  color: var(--sw-text);
-}
-
-/* Today and the days outside the month, in a range */
-.flatpickr-day.inRange:not(
-    .selected,
-    .flatpickr-disabled,
-    .today:hover,
-    .today:focus
-  ) {
-  border-color: var(--sw-accent-soft);
-  background-color: var(--sw-accent-soft);
-  color: var(--sw-text);
-}
-
-/* A selected day outside the month, or with the keyboard's focus */
-.flatpickr-calendar .flatpickr-day.selected:not(:hover) {
-  border-color: var(--sw-accent);
-  background-color: var(--sw-accent);
-  color: var(--sw-accent-contrast);
+  text-transform: none;
 }
 ```
 
-You can rely on the classes below. If your rule changes nothing, the library has
-a more specific one for the same part: find it in the browser's inspector and
-copy its selector.
+You can rely on the selectors below. The library or the package has more
+specific rules for some states, such as a clicked chip or a day under the
+pointer. If your rule changes nothing in one state, find that state's rule in the
+browser's inspector and copy its selector.
 
-| Class                                                                     | Part                                 |
+| Selector                                                                  | Part                                 |
 | ------------------------------------------------------------------------- | ------------------------------------ |
 | `.choices`                                                                | The whole select                     |
 | `.choices.is-focused`                                                     | The select while it has the focus    |
@@ -206,7 +142,7 @@ copy its selector.
 | `.choices__placeholder`                                                   | The placeholder of a single select   |
 | `.choices__input::placeholder`                                            | The placeholder of a multiple select |
 | `.choices__list--multiple .choices__item`                                 | A chip in a multiple select          |
-| `.choices__list--dropdown`                                                | The dropdown                         |
+| `.choices__list[aria-expanded]`                                           | The dropdown                         |
 | `.choices__item--choice`                                                  | An option in the dropdown            |
 | `.choices__list[aria-expanded] .choices__item--selectable.is-highlighted` | The highlighted option               |
 | `.has-no-results`                                                         | The "no results" text                |
@@ -214,9 +150,9 @@ copy its selector.
 | `.flatpickr-months`                                                       | The header with the month            |
 | `span.flatpickr-weekday`                                                  | A weekday name                       |
 | `.flatpickr-day`                                                          | A day                                |
-| `.flatpickr-day.today`                                                    | Today                                |
-| `.flatpickr-day.selected`                                                 | The selected day                     |
-| `.flatpickr-day.inRange`                                                  | A day inside a range                 |
+| `.flatpickr-calendar .flatpickr-day.today`                                | Today                                |
+| `.flatpickr-calendar .flatpickr-day.selected`                             | The selected day                     |
+| `.flatpickr-calendar .flatpickr-days .flatpickr-day.inRange`              | A day inside a range                 |
 | `.flatpickr-time`                                                         | The row with the time                |
 | `.flatpickr-time .numInput`                                               | The hour or the minutes              |
 
