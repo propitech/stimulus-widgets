@@ -66,6 +66,8 @@ module SimpleForm
       end
 
       # What a Rails text field shows: what the user gave, else the attribute.
+      # Same rule as ActionView::Helpers::Tags::Base#value_before_type_cast,
+      # which is private.
       def shown_value
         given = "#{attribute_name}_before_type_cast"
         from_user = "#{attribute_name}_came_from_user?"

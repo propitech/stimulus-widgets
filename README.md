@@ -107,8 +107,9 @@ other attributes of the field go in `input_html`.
 
 The time picker shows a saved time as it is. A form that sets
 `data-timepicker-date-format-value` still has to pass a `value` in that format,
-or the picker can show another time, without an error. Up to v0.4.3, every time
-picker needs `input_html: { value: @lesson.opens_at&.strftime("%H:%M") }`.
+or the picker can show another time, without an error. Up to v0.4.3, a picker
+in the default format needs a `value` too:
+`input_html: { value: @lesson.opens_at&.strftime("%H:%M") }`.
 
 The gem sets `data-controller` on the wrapper and replaces one you give there. If
 you need a controller of your own, put it on an element around the input.
