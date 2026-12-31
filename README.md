@@ -97,8 +97,7 @@ With SimpleForm, the gem writes that HTML for you:
   <%= f.input :studio_id, as: :stimulus_select, collection: Studio.all %>
   <%= f.input :starts_on, as: :datepicker %>
   <%= f.input :opens_at, as: :timepicker,
-        wrapper_html: { data: { timepicker_increment_value: 15 } },
-        input_html: { value: @lesson.opens_at&.strftime("%H:%M") } %>
+        wrapper_html: { data: { timepicker_increment_value: 15 } } %>
 <% end %>
 ```
 
@@ -106,8 +105,11 @@ Every attribute under [Options](#options) goes in `wrapper_html`, as
 `data: { … }`. In `input_html` it does nothing, and you get no error. Classes and
 other attributes of the field go in `input_html`.
 
-The time picker needs that `value` because Rails writes a saved time with a date
-in front, `2000-01-01 09:30:00 UTC`, and the picker would read it as 20:00.
+The time picker shows a saved time as it is. A form that sets
+`data-timepicker-date-format-value` still has to pass a `value` in that format,
+or the picker can show another time, without an error. Up to v0.4.3, a picker
+in the default format needs a `value` too:
+`input_html: { value: @lesson.opens_at&.strftime("%H:%M") }`.
 
 The gem sets `data-controller` on the wrapper and replaces one you give there. If
 you need a controller of your own, put it on an element around the input.
