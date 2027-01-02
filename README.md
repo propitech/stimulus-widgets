@@ -33,6 +33,24 @@ gem "stimulus_widgets", github: "propitech/stimulus-widgets", tag: "v0.4.5"
 To update, change the tag in `package.json` and in the `Gemfile`, and install
 again. Keep both at the same tag.
 
+## Release a version
+
+Raise the version in `lib/stimulus_widgets/version.rb`, in `package.json` and in
+the two install lines above (`npm install` and `gem`). Run
+`npm install --package-lock-only` to update `package-lock.json` too. Merge that,
+then run this on an up-to-date `main`:
+
+```sh
+gem_push=no bundle exec rake release
+```
+
+It creates the tag and pushes it. It reads only `version.rb`, so check
+`package.json` and the two install lines yourself. It stops if a tracked file has
+uncommitted changes, but it does not notice a file you have not added to git.
+
+Tag a version only with this command, never with another script. The gem is never
+published.
+
 ## Register the widgets
 
 Do this where your app starts Stimulus. If it already has an `application`, use
